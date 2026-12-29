@@ -1,0 +1,2497 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="食卓ノート">
+  <meta name="theme-color" content="#FFFDF7">
+  <title>食卓ノート</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-cream: #FFFDF7;
+      --bg-card: #FFFFFF;
+      --border-warm: #EFE2CC;
+      --text-main: #3B2F27;
+      --text-sub: #79685C;
+      --tomato: #E85D4A;
+      --lettuce: #4CAF50;
+      --egg: #F5B041;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'M PLUS Rounded 1c', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-cream);
+      color: var(--text-main);
+      margin: 0;
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+      overscroll-behavior-y: none;
+    }
+
+    .kitchen-header {
+      background: linear-gradient(180deg, #FFF4E0 0%, #FFFDF7 100%);
+      border-bottom: 2px dashed #E9D6B9;
+      padding-top: max(10px, env(safe-area-inset-top));
+    }
+
+    .card-kitchen {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-warm);
+      border-radius: 20px;
+      box-shadow: 0 4px 14px rgba(122, 96, 68, 0.06);
+    }
+
+    .btn-bounce {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .btn-bounce:active {
+      transform: scale(0.96);
+    }
+
+    /* iOS Safariでの日付＋金額入力欄の重なり完全防止 */
+    .row-date-amount {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+    .row-date-amount > div {
+      min-width: 0;
+      width: 100%;
+    }
+    .input-safe {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 44px;
+      font-size: 15px;
+    }
+    input[type="date"].input-safe::-webkit-date-and-time-value {
+      text-align: left;
+      margin: 0;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255, 253, 247, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1.5px solid var(--border-warm);
+      padding-bottom: env(safe-area-inset-bottom);
+      z-index: 40;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes slideDown {
+      from { transform: translate(-50%, -20px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+    .toast-anim {
+      animation: slideDown 0.25s ease forwards;
+    }
+
+    @keyframes roulettePulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 176, 65, 0.5); }
+      50% { transform: scale(1.015); box-shadow: 0 0 18px 3px rgba(245, 176, 65, 0.45); }
+    }
+    .roulette-spinning {
+      animation: roulettePulse 0.26s infinite ease-in-out;
+      border-color: #F5B041 !important;
+      background: linear-gradient(135deg, #FFFDF7 0%, #FFF3D1 100%) !important;
+    }
+
+    @keyframes jackpotPop {
+      0% { transform: scale(0.95); }
+      45% { transform: scale(1.025); }
+      75% { transform: scale(0.99); }
+      100% { transform: scale(1); }
+    }
+    .roulette-landed {
+      animation: jackpotPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes sparkleFloat {
+      0% { opacity: 1; transform: translate(0, 0) scale(0.6) rotate(0deg); }
+      100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(1.25) rotate(180deg); }
+    }
+    .sparkle-particle {
+      position: absolute;
+      pointer-events: none;
+      font-size: 16px;
+      z-index: 20;
+      animation: sparkleFloat 0.85s ease-out forwards;
+    }
+
+    .modal-backdrop {
+      background-color: rgba(59, 47, 39, 0.48);
+      backdrop-filter: blur(3px);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-full shadow-lg text-white font-bold text-sm bg-[#4CAF50] flex items-center gap-2 toast-anim whitespace-nowrap max-w-[92vw]">
+    <span id="toastIcon">🥬</span>
+    <span id="toastMsg" class="truncate">保存しました！</span>
+  </div>
+
+  <!-- ヘッダー（左：食卓ノート＋効果音切替、右：マルチイヤー年月ピル） -->
+  <header class="kitchen-header sticky top-0 z-30 px-3.5 pb-2.5">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <div class="w-8 h-8 shrink-0 rounded-xl bg-[#FFF0DB] border border-[#F3D5A5] flex items-center justify-center shadow-xs">
+          <svg viewBox="0 0 40 40" class="w-6 h-6">
+            <circle cx="13" cy="14" r="5" fill="#E85D4A"/>
+            <path d="M12 9 C13 7, 15 7, 15 9" stroke="#388E3C" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <ellipse cx="26" cy="14" rx="6" ry="4.5" fill="#4CAF50"/>
+            <path d="M8 18 H32 L30 31 C29.5 33, 27 34, 20 34 C13 34, 10.5 33, 10 31 Z" fill="#F5B041"/>
+            <rect x="6" y="17" width="28" height="3.5" rx="1.7" fill="#E09B28"/>
+            <path d="M4 21 H8 M32 21 H36" stroke="#B87D14" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-[#3B2F27] truncate">食卓ノート</h1>
+        <button id="soundToggleBtn" onclick="toggleSound()" title="効果音 ON/OFF" aria-label="効果音切替" class="w-7 h-7 shrink-0 rounded-full bg-white border border-[#E6D5BC] flex items-center justify-center text-xs shadow-xs active:scale-95">
+          🔊
+        </button>
+      </div>
+
+      <div class="flex items-center bg-white border border-[#E6D5BC] rounded-full px-1 py-0.5 shadow-xs shrink-0">
+        <button onclick="changeMonth(-1)" aria-label="前月へ" class="w-7 h-7 rounded-full hover:bg-[#FFF3E0] active:bg-[#FFE4BD] flex items-center justify-center text-[#79685C] text-xs font-bold">
+          ◀
+        </button>
+        <button onclick="jumpToCurrentMonth()" title="今月に戻る" class="px-1.5 text-xs sm:text-sm font-extrabold text-[#3B2F27] whitespace-nowrap">
+          <span id="headerYearMonth">2026年 12月</span>
+        </button>
+        <button onclick="changeMonth(1)" aria-label="翌月へ" class="w-7 h-7 rounded-full hover:bg-[#FFF3E0] active:bg-[#FFE4BD] flex items-center justify-center text-[#79685C] text-xs font-bold">
+          ▶
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツエリア -->
+  <main class="max-w-lg mx-auto px-3.5 pt-3 space-y-4">
+
+    <!-- ==================== TAB 1: ホーム（固定順：①食費 → ②買い物記録 → ③献立 → ④この月の記録） ==================== -->
+    <section id="tab-home" class="space-y-4">
+
+      <!-- ① 食費カード -->
+      <div class="card-kitchen p-4 relative overflow-hidden">
+        <svg viewBox="0 0 80 80" class="w-20 h-20 absolute -right-3 -bottom-3 opacity-15 pointer-events-none">
+          <circle cx="40" cy="44" r="24" fill="#E85D4A"/>
+          <path d="M40 20 L34 12 L40 16 L46 12 Z" fill="#388E3C"/>
+          <path d="M40 20 L28 18 L35 23 Z" fill="#4CAF50"/>
+          <path d="M40 20 L52 18 L45 23 Z" fill="#4CAF50"/>
+        </svg>
+
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="inline-flex items-center gap-1 text-[11px] font-bold text-[#79685C] bg-[#FFF4E2] px-2.5 py-0.5 rounded-full shrink-0">
+            🥕 今月あと使える食費
+          </span>
+
+          <button id="halfReceivedBtn" onclick="toggleHalfReceived()" class="btn-bounce shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-extrabold transition-all">
+            <span id="halfReceivedBadge">相手分 未受取</span>
+            <span id="halfReceivedSub" class="text-[10px] opacity-90 font-bold">(¥15,000)</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 mb-2">
+          <span id="remainingAmount" class="text-3xl font-extrabold tracking-tight text-[#4CAF50]">¥30,000</span>
+          <span id="dailyGuide" class="text-[11px] font-bold text-[#79685C]">（1日 ¥1,000目安）</span>
+        </div>
+
+        <!-- 野菜ゲージプログレスバー -->
+        <div class="w-full h-3 bg-[#F3E9D8] rounded-full overflow-hidden p-0.5 mb-2.5">
+          <div id="budgetProgressBar" class="h-full rounded-full bg-gradient-to-r from-[#66BB6A] to-[#4CAF50] transition-all duration-300" style="width: 100%;"></div>
+        </div>
+
+        <!-- 下段3カラム -->
+        <div class="grid grid-cols-3 gap-1 bg-[#FFF9F0] border border-[#F2E4CE] rounded-xl p-2 text-center text-xs">
+          <button type="button" onclick="openBudgetModal()" class="btn-bounce min-w-0 rounded-lg hover:bg-[#FFF0D8] py-0.5 px-1 transition-colors">
+            <div id="statBaseBudgetLabel" class="text-[10px] text-[#79685C] truncate flex items-center justify-center gap-0.5">
+              <span>基本予算(2人)</span>
+              <span class="text-[#D48817] font-extrabold">✎</span>
+            </div>
+            <div id="statBaseBudget" class="font-bold text-[#3B2F27] mt-0.5 truncate underline decoration-dotted decoration-[#C9B393] underline-offset-2">¥30,000</div>
+          </button>
+          <div class="border-x border-[#EADBC4] min-w-0 py-0.5">
+            <div class="text-[10px] text-[#79685C] truncate">前月からの繰越</div>
+            <div id="statRollover" class="font-bold text-[#4CAF50] mt-0.5 truncate">±¥0</div>
+          </div>
+          <div class="min-w-0 py-0.5">
+            <div class="text-[10px] text-[#79685C] truncate">今月の支出計</div>
+            <div id="statMonthSpent" class="font-bold text-[#E85D4A] mt-0.5 truncate">¥0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ② 買い物記録カード -->
+      <div class="card-kitchen p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-extrabold text-[#3B2F27] flex items-center gap-1.5">
+            <span class="w-6 h-6 rounded-lg bg-[#FFE8D6] text-[#E85D4A] flex items-center justify-center text-sm">✏️</span>
+            <span>買い物を記録する</span>
+          </h2>
+          <span class="text-[11px] text-[#79685C]">日付は今日が自動セット</span>
+        </div>
+
+        <form id="expenseForm" onsubmit="handleAddExpense(event)" class="space-y-3">
+          <div class="row-date-amount">
+            <div>
+              <label class="block text-[11px] font-bold text-[#79685C] mb-1">日付</label>
+              <input type="date" id="inputDate" required class="input-safe px-2.5 rounded-xl border-2 border-[#EADBC4] bg-[#FFFDF9] font-bold text-[#3B2F27] focus:outline-none focus:border-[#F5B041]">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#79685C] mb-1">金額（円）</label>
+              <div class="relative w-full min-w-0">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 font-extrabold text-[#79685C] pointer-events-none">¥</span>
+                <input type="number" id="inputAmount" inputmode="numeric" placeholder="例: 2480" required class="input-safe pl-7 pr-2.5 rounded-xl border-2 border-[#EADBC4] bg-[#FFFDF9] font-extrabold text-[#3B2F27] focus:outline-none focus:border-[#E85D4A]">
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-[#79685C] mb-1.5">買い物したお店・区分</label>
+            <div id="categorySelector" class="grid grid-cols-4 gap-1.5"></div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-[#79685C] mb-1">備考欄（購入した食材・調整理由など）</label>
+            <input type="text" id="inputMemo" maxlength="80" placeholder="例：鶏むね2枚、白菜、卵、弁当用ちくわ" class="w-full h-10 px-3 rounded-xl border-2 border-[#EADBC4] bg-[#FFFDF9] text-sm text-[#3B2F27] placeholder-[#B5A598] focus:outline-none focus:border-[#4CAF50]">
+          </div>
+
+          <button type="submit" class="btn-bounce w-full h-12 rounded-2xl bg-[#E85D4A] hover:bg-[#D44A37] text-white font-extrabold text-base shadow-md shadow-[#E85D4A]/20 flex items-center justify-center gap-2">
+            <span>🍅</span>
+            <span>食卓ノートに記録する</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- ③ 献立カード -->
+      <div class="card-kitchen p-4 bg-gradient-to-b from-[#FFFFFF] to-[#FFF9EE] relative overflow-hidden">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="text-lg shrink-0">🍳</span>
+            <div class="min-w-0">
+              <h2 class="text-sm font-extrabold text-[#3B2F27] leading-tight truncate">✨ 今日のおすすめメイン献立</h2>
+              <p class="text-[10px] text-[#79685C] truncate">牛豚なし／季節＋通年定番＋肉魚なし全200種</p>
+            </div>
+          </div>
+          <select id="menuSeasonSelect" onchange="changeMenuSeason(this.value)" class="shrink-0 text-xs font-bold bg-[#FFF2DC] border border-[#E6CFA8] text-[#6B4F35] rounded-full px-2.5 py-1 focus:outline-none">
+            <option value="spring">🌸 春＋通年</option>
+            <option value="summer">🌻 夏＋通年</option>
+            <option value="autumn">🍁 秋＋通年</option>
+            <option value="winter">⛄ 冬＋通年</option>
+          </select>
+        </div>
+
+        <!-- メインおかずカード（起動直後から1品表示） -->
+        <div id="mainDishCard" class="rounded-2xl bg-white border-2 border-[#F5DFC1] p-3.5 mb-2.5 relative transition-all"></div>
+
+        <!-- サブおかずエリア（任意の時だけ表示） -->
+        <div id="subDishContainer" class="hidden mb-2.5">
+          <div id="subDishCard" class="rounded-2xl bg-[#F4FBF4] border-2 border-[#C8E6C9] p-3.5 relative transition-all"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button type="button" id="rollMainBtn" onclick="spinMainDish()" class="btn-bounce py-2.5 px-3 rounded-xl bg-[#F5B041] hover:bg-[#E6A030] text-[#3B2F27] font-extrabold text-xs shadow-xs flex items-center justify-center gap-1">
+            <span>🎲</span>
+            <span>すごろくで変更する</span>
+          </button>
+          <button type="button" id="toggleSubBtn" onclick="toggleSubDish()" class="btn-bounce py-2.5 px-3 rounded-xl bg-[#E8F5E9] hover:bg-[#D7EED9] border border-[#A5D6A7] text-[#2E7D32] font-extrabold text-xs flex items-center justify-center gap-1">
+            <span>🥗</span>
+            <span>＋ サブ（副菜・汁物）も提案する</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ④ この月の記録カード -->
+      <div class="card-kitchen p-4">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-extrabold text-[#3B2F27] flex items-center gap-1.5">
+            <span>📒</span>
+            <span id="monthRecordTitle">2026年12月の記録（タップで編集）</span>
+          </h2>
+          <span id="monthRecordCountBadge" class="text-[11px] font-bold bg-[#FFF2DC] text-[#79685C] px-2.5 py-0.5 rounded-full">0件</span>
+        </div>
+
+        <div id="homeRecordFilterArea" class="space-y-2 mb-2.5">
+          <input type="text" id="recordSearchInput" oninput="renderMonthRecordList()" placeholder="🔍 購入した食材やメモで検索（例：鶏むね、卵）" class="w-full h-9 px-3 rounded-xl border border-[#E5D4BC] bg-[#FFFDF9] text-xs focus:outline-none focus:border-[#F5B041]">
+          <div id="recordFilterPills" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+        </div>
+
+        <div id="monthExpenseList" class="space-y-2"></div>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 2: 旬の食材図鑑 ==================== -->
+    <section id="tab-seasonal" class="hidden space-y-3">
+      <div class="card-kitchen p-4">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xl shrink-0">🥬</span>
+            <div class="min-w-0">
+              <h2 class="text-base font-extrabold text-[#3B2F27] truncate">旬の野菜・食材図鑑</h2>
+              <p class="text-[11px] text-[#79685C] truncate">スーパーで買いやすいメジャー順（#1〜#25）</p>
+            </div>
+          </div>
+          <span id="seasonalTotalBadge" class="shrink-0 text-[11px] font-extrabold bg-[#E8F5E9] text-[#2E7D32] px-2.5 py-1 rounded-full">25 / 25品</span>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1.5 bg-[#F6EDE0] p-1 rounded-2xl mb-2.5">
+          <button onclick="setEncyclopediaSeason('spring')" id="enc-btn-spring" class="py-2 rounded-xl text-xs font-extrabold transition-all">🌸 春</button>
+          <button onclick="setEncyclopediaSeason('summer')" id="enc-btn-summer" class="py-2 rounded-xl text-xs font-extrabold transition-all">🌻 夏</button>
+          <button onclick="setEncyclopediaSeason('autumn')" id="enc-btn-autumn" class="py-2 rounded-xl text-xs font-extrabold transition-all">🍁 秋</button>
+          <button onclick="setEncyclopediaSeason('winter')" id="enc-btn-winter" class="py-2 rounded-xl text-xs font-extrabold transition-all">⛄ 冬</button>
+        </div>
+
+        <div class="space-y-2 mb-3">
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+            <button onclick="setEncyclopediaType('all')" id="enc-type-all" class="shrink-0 px-3 py-1 rounded-full text-xs font-extrabold border">すべて</button>
+            <button onclick="setEncyclopediaType('veg')" id="enc-type-veg" class="shrink-0 px-3 py-1 rounded-full text-xs font-bold border">🥬 野菜・山菜</button>
+            <button onclick="setEncyclopediaType('fish')" id="enc-type-fish" class="shrink-0 px-3 py-1 rounded-full text-xs font-bold border">🐟 魚介類</button>
+            <button onclick="setEncyclopediaType('fruit')" id="enc-type-fruit" class="shrink-0 px-3 py-1 rounded-full text-xs font-bold border">🍎 果物・木の実</button>
+          </div>
+          <input type="text" id="seasonalSearchInput" oninput="renderEncyclopediaList()" placeholder="🔍 食材名や料理名で探す（例：大根、鍋、ぶり）" class="w-full h-9 px-3 rounded-xl border border-[#E5D4BC] bg-[#FFFDF9] text-xs focus:outline-none focus:border-[#4CAF50]">
+        </div>
+
+        <div id="seasonalIngredientsGrid" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 集計・設定 ==================== -->
+    <section id="tab-settings" class="hidden space-y-4">
+      <!-- お店カテゴリ別内訳バーグラフ -->
+      <div class="card-kitchen p-4">
+        <h2 class="text-base font-extrabold text-[#3B2F27] mb-2.5 flex items-center gap-1.5">
+          <span>🏪</span>
+          <span id="settingsCatTitle">2026年12月のお店・区分別内訳</span>
+        </h2>
+        <div id="settingsCategoryBreakdown" class="space-y-2 text-xs"></div>
+      </div>
+
+      <!-- 基本予算設定 -->
+      <div class="card-kitchen p-4">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <h2 class="text-base font-extrabold text-[#3B2F27] flex items-center gap-1.5">
+            <span>💰</span>
+            <span>予算設定（基本・月別）</span>
+          </h2>
+          <button type="button" onclick="openBudgetModal()" class="btn-bounce text-xs font-extrabold px-2.5 py-1 rounded-full bg-[#FFF2DC] border border-[#E6CFA8] text-[#6B4F35]">
+            📅 今月だけ変更
+          </button>
+        </div>
+        <p class="text-xs text-[#79685C] mb-3">全月共通の基本予算を設定します（1人あたりの半額も自動計算）。</p>
+
+        <div class="flex items-center gap-2 mb-2">
+          <div class="relative flex-1 min-w-0">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 font-extrabold text-[#79685C]">¥</span>
+            <input type="number" id="settingBaseBudget" step="1000" min="0" oninput="updateSettingBudgetPreview()" class="w-full h-11 pl-7 pr-3 rounded-xl border-2 border-[#EADBC4] font-extrabold text-base text-[#3B2F27] focus:outline-none focus:border-[#4CAF50]">
+          </div>
+          <button onclick="saveBaseBudget()" class="btn-bounce h-11 px-4 rounded-xl bg-[#4CAF50] text-white font-extrabold text-sm shrink-0">
+            保存する
+          </button>
+        </div>
+        <p id="perPersonPreview" class="text-xs font-bold text-[#2E7D32] bg-[#EDF7ED] px-3 py-1.5 rounded-lg inline-block">
+          1人あたりの負担額：¥15,000 / 月
+        </p>
+      </div>
+
+      <!-- マルチイヤー年別・月別 繰越台帳 -->
+      <div class="card-kitchen p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-[#3B2F27] flex items-center gap-1.5">
+              <span>📅</span>
+              <span>年別・月別 繰越台帳</span>
+            </h2>
+            <p class="text-[11px] text-[#79685C]">余剰・赤字は年をまたいで翌月へ自動繰越されます</p>
+          </div>
+          <select id="ledgerYearSelect" onchange="renderYearlyLedger()" class="text-sm font-extrabold bg-[#FFF2DC] border border-[#E6CFA8] rounded-xl px-3 py-1.5 text-[#3B2F27]"></select>
+        </div>
+
+        <div id="yearlySummaryBox" class="grid grid-cols-2 gap-2 mb-3 bg-[#FFF9F0] p-2.5 rounded-xl border border-[#EFE2CC] text-center"></div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b-2 border-[#EFE2CC] text-[#79685C]">
+                <th class="py-2 px-1">月</th>
+                <th class="py-2 px-1 text-center">半額</th>
+                <th class="py-2 px-1 text-right">月予算</th>
+                <th class="py-2 px-1 text-right">支出計</th>
+                <th class="py-2 px-1 text-right">累積繰越残</th>
+              </tr>
+            </thead>
+            <tbody id="yearlyLedgerBody" class="divide-y divide-[#F5ECE0]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 2人でデータ共有・バックアップ -->
+      <div class="card-kitchen p-4 space-y-2.5">
+        <h2 class="text-base font-extrabold text-[#3B2F27] flex items-center gap-1.5">
+          <span>🔄</span>
+          <span>データ共有・バックアップ（JSON）</span>
+        </h2>
+        <p class="text-xs text-[#79685C] leading-relaxed">
+          同居人と記録を共有したり、機種変更時に引き継ぐためのJSON書き出し・復元機能です。
+        </p>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="exportDataToClipboard()" class="btn-bounce py-2.5 px-3 rounded-xl bg-[#FFF2DC] hover:bg-[#FFE5BC] border border-[#E6CFA8] text-[#6B4F35] font-extrabold text-xs flex items-center justify-center gap-1">
+            <span>📋</span>
+            <span>JSONコピー</span>
+          </button>
+          <button type="button" onclick="downloadDataAsFile()" class="btn-bounce py-2.5 px-3 rounded-xl bg-[#E8F5E9] hover:bg-[#D7EED9] border border-[#A5D6A7] text-[#2E7D32] font-extrabold text-xs flex items-center justify-center gap-1">
+            <span>💾</span>
+            <span>ファイル保存</span>
+          </button>
+        </div>
+
+        <button type="button" onclick="toggleImportArea()" class="btn-bounce w-full py-2 px-3 rounded-xl bg-white border border-[#EADBC4] text-[#79685C] font-bold text-xs">
+          📥 バックアップデータ（JSON）から復元する
+        </button>
+
+        <div id="importDataArea" class="hidden space-y-2 pt-1">
+          <textarea id="importJsonText" rows="3" placeholder="ここにコピーしたJSONデータを貼り付けてください" class="w-full p-2.5 rounded-xl border border-[#EADBC4] bg-[#FFFDF9] text-xs font-mono focus:outline-none focus:border-[#4CAF50]"></textarea>
+          <button type="button" onclick="importDataFromText()" class="btn-bounce w-full py-2.5 rounded-xl bg-[#4CAF50] text-white font-extrabold text-xs">
+            貼り付けたデータで復元を実行
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 予算編集モーダル（この月だけ変更 / 全体の基本予算変更） ==================== -->
+  <div id="budgetModal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#FFFDF7] w-full max-w-lg rounded-t-3xl sm:rounded-3xl border-t-2 sm:border-2 border-[#EADBC4] p-5 pb-8 sm:pb-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-[#EFE2CC] pb-2.5">
+        <h3 class="text-base font-extrabold text-[#3B2F27] flex items-center gap-1.5">
+          <span>💰</span>
+          <span>食費予算の編集</span>
+        </h3>
+        <button onclick="closeBudgetModal()" class="w-8 h-8 rounded-full bg-[#F5ECE0] text-[#79685C] font-bold flex items-center justify-center">✕</button>
+      </div>
+
+      <!-- ① この月だけの個別予算 -->
+      <div class="rounded-2xl bg-[#FFF9F0] border-2 border-[#F0DFC2] p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span id="modalMonthBudgetTitle" class="text-xs font-extrabold text-[#6B4F35]">📅 2026年12月だけの予算</span>
+          <span id="modalMonthCustomBadge" class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF3CD] text-[#9A6700]">✨ 個別設定中</span>
+        </div>
+        <p class="text-[11px] text-[#79685C]">旅行・帰省・イベントなど、この月だけ予算を変えたい時に便利です。</p>
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1 min-w-0">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 font-extrabold text-[#79685C]">¥</span>
+            <input type="number" id="modalMonthBudgetInput" inputmode="numeric" step="1000" min="0" oninput="updateModalBudgetPreviews()" class="w-full h-11 pl-7 pr-3 rounded-xl border-2 border-[#E6CFA8] bg-white font-extrabold text-base text-[#3B2F27] focus:outline-none focus:border-[#F5B041]">
+          </div>
+          <button type="button" onclick="saveCurrentMonthBudget()" class="btn-bounce h-11 px-3.5 rounded-xl bg-[#F5B041] hover:bg-[#E6A030] text-[#3B2F27] font-extrabold text-xs shrink-0">
+            この月だけ保存
+          </button>
+        </div>
+        <div class="flex items-center justify-between pt-0.5">
+          <span id="modalMonthHalfPreview" class="text-[11px] font-bold text-[#2E7D32]">1人あたり：¥15,000</span>
+          <button type="button" id="resetMonthBudgetBtn" onclick="resetCurrentMonthBudget()" class="hidden text-[11px] font-extrabold text-[#E85D4A] underline">
+            基本予算に戻す
+          </button>
+        </div>
+      </div>
+
+      <!-- ② 全体の基本予算 -->
+      <div class="rounded-2xl bg-white border border-[#EADBC4] p-3.5 space-y-2">
+        <div class="text-xs font-extrabold text-[#3B2F27]">🏠 全体の基本予算（全月ベース）</div>
+        <p class="text-[11px] text-[#79685C]">個別設定していないすべての月に適用される基本予算です。</p>
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1 min-w-0">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 font-extrabold text-[#79685C]">¥</span>
+            <input type="number" id="modalBaseBudgetInput" inputmode="numeric" step="1000" min="0" oninput="updateModalBudgetPreviews()" class="w-full h-11 pl-7 pr-3 rounded-xl border-2 border-[#EADBC4] bg-[#FFFDF9] font-extrabold text-base text-[#3B2F27] focus:outline-none focus:border-[#4CAF50]">
+          </div>
+          <button type="button" onclick="saveBaseBudgetFromModal()" class="btn-bounce h-11 px-3.5 rounded-xl bg-[#4CAF50] hover:bg-[#388E3C] text-white font-extrabold text-xs shrink-0">
+            基本予算を更新
+          </button>
+        </div>
+        <div id="modalBaseHalfPreview" class="text-[11px] font-bold text-[#79685C]">1人あたり：¥15,000 / 月</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 明細編集・削除モーダル ==================== -->
+  <div id="editModal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#FFFDF7] w-full max-w-lg rounded-t-3xl sm:rounded-3xl border-t-2 sm:border-2 border-[#EADBC4] p-5 pb-8 sm:pb-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between border-b border-[#EFE2CC] pb-2.5">
+        <h3 class="text-base font-extrabold text-[#3B2F27] flex items-center gap-1.5">
+          <span>✏️</span>
+          <span>記録の編集・削除</span>
+        </h3>
+        <button onclick="closeEditModal()" class="w-8 h-8 rounded-full bg-[#F5ECE0] text-[#79685C] font-bold flex items-center justify-center">✕</button>
+      </div>
+
+      <form id="editForm" onsubmit="handleSaveEdit(event)" class="space-y-3">
+        <input type="hidden" id="editExpenseId">
+        <div class="row-date-amount">
+          <div>
+            <label class="block text-[11px] font-bold text-[#79685C] mb-1">日付</label>
+            <input type="date" id="editDate" required class="input-safe px-2.5 rounded-xl border-2 border-[#EADBC4] bg-white font-bold text-[#3B2F27]">
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-[#79685C] mb-1">金額（円）</label>
+            <div class="relative w-full min-w-0">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 font-extrabold text-[#79685C] pointer-events-none">¥</span>
+              <input type="number" id="editAmount" inputmode="numeric" required class="input-safe pl-7 pr-2.5 rounded-xl border-2 border-[#EADBC4] bg-white font-extrabold text-[#3B2F27]">
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-[#79685C] mb-1.5">買い物したお店・区分</label>
+          <div id="editCategorySelector" class="grid grid-cols-4 gap-1.5"></div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-[#79685C] mb-1">備考欄（購入した食材・調整理由など）</label>
+          <input type="text" id="editMemo" maxlength="80" placeholder="購入した食材メモ" class="w-full h-10 px-3 rounded-xl border-2 border-[#EADBC4] bg-white text-sm text-[#3B2F27]">
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="handleDeleteExpense()" class="btn-bounce px-4 h-11 rounded-xl bg-[#FEECEC] border border-[#F5C2C2] text-[#D44A37] font-extrabold text-xs flex items-center justify-center gap-1">
+            <span>🗑️</span>
+            <span>削除</span>
+          </button>
+          <button type="submit" class="btn-bounce flex-1 h-11 rounded-xl bg-[#4CAF50] hover:bg-[#388E3C] text-white font-extrabold text-sm shadow-sm">
+            変更を保存する
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== レシピ詳細モーダル ==================== -->
+  <div id="recipeModal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#FFFDF7] w-full max-w-lg rounded-t-3xl sm:rounded-3xl border-t-2 sm:border-2 border-[#EADBC4] p-5 pb-8 sm:pb-5 shadow-2xl space-y-3 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2 border-b border-[#EFE2CC] pb-3">
+        <div>
+          <div id="recipeModalBadges" class="flex flex-wrap items-center gap-1.5 mb-1"></div>
+          <h3 id="recipeModalTitle" class="text-lg font-extrabold text-[#3B2F27] leading-snug">料理名</h3>
+        </div>
+        <button onclick="closeRecipeModal()" class="w-8 h-8 shrink-0 rounded-full bg-[#F5ECE0] text-[#79685C] font-bold flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="bg-[#FFF8EC] border border-[#F0DFC2] rounded-2xl p-3">
+        <h4 class="text-xs font-extrabold text-[#7A5B3E] mb-1.5 flex items-center gap-1">
+          <span>🧺</span>
+          <span>2人分の材料（牛豚なし）</span>
+        </h4>
+        <p id="recipeModalIngredients" class="text-sm text-[#3B2F27] leading-relaxed font-medium"></p>
+      </div>
+
+      <div>
+        <h4 class="text-xs font-extrabold text-[#3B2F27] mb-2 flex items-center gap-1">
+          <span>👩‍🍳</span>
+          <span>3ステップ手順</span>
+        </h4>
+        <ol id="recipeModalSteps" class="space-y-2 text-sm text-[#3B2F27]"></ol>
+      </div>
+
+      <div class="bg-[#EDF7ED] border border-[#C3E6C5] rounded-2xl p-3 flex items-start gap-2">
+        <span class="text-base">🍱</span>
+        <div>
+          <div class="text-[11px] font-extrabold text-[#2E7D32]">翌日の昼弁当スライドヒント</div>
+          <p id="recipeModalBento" class="text-xs text-[#2B592E] mt-0.5 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <button onclick="closeRecipeModal()" class="btn-bounce w-full py-3 rounded-2xl bg-[#F5B041] text-[#3B2F27] font-extrabold text-sm">
+        とじる
+      </button>
+    </div>
+  </div>
+
+  <!-- ボトムナビゲーション（3タブ構成） -->
+  <nav class="bottom-nav">
+    <div class="max-w-lg mx-auto grid grid-cols-3 h-16 px-2">
+      <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center justify-center gap-0.5 text-[#E85D4A] font-extrabold">
+        <span class="text-xl leading-none">🏠</span>
+        <span class="text-[11px]">ホーム</span>
+      </button>
+      <button onclick="switchTab('seasonal')" id="nav-seasonal" class="flex flex-col items-center justify-center gap-0.5 text-[#8D7D70] font-bold">
+        <span class="text-xl leading-none">🥬</span>
+        <span class="text-[11px]">旬の食材</span>
+      </button>
+      <button onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center justify-center gap-0.5 text-[#8D7D70] font-bold">
+        <span class="text-xl leading-none">📊</span>
+        <span class="text-[11px]">集計・設定</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // =========================================================================
+    // 1. 定数＆お店・区分カテゴリ定義
+    // =========================================================================
+    const STORAGE_KEY = 'shokutaku_note_v1';
+
+    const STORE_CATEGORIES = [
+      { id: 'super', label: 'スーパー', icon: '🛒', color: '#4CAF50', bg: '#E8F5E9' },
+      { id: 'conv', label: 'コンビニ', icon: '🏪', color: '#F38136', bg: '#FFF0E5' },
+      { id: 'liquor', label: '酒屋・ドラッグ', icon: '🍶', color: '#5C6BC0', bg: '#EDEFF9' },
+      { id: 'dining', label: '外食・惣菜', icon: '🍽️', color: '#E85D4A', bg: '#FDECEA' },
+      { id: 'specialty', label: '専門店・直売', icon: '🥖', color: '#D48817', bg: '#FFF6E0' },
+      { id: 'other', label: 'ネット・他', icon: '📦', color: '#78909C', bg: '#ECEFF1' },
+      { id: 'adjust', label: '調整用', icon: '⚖️', color: '#8E24AA', bg: '#F3E5F5' }
+    ];
+
+    function getTodayString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getSeasonFromMonth(month) {
+      if (month >= 3 && month <= 5) return 'spring';
+      if (month >= 6 && month <= 8) return 'summer';
+      if (month >= 9 && month <= 11) return 'autumn';
+      return 'winter';
+    }
+
+    const SEASON_LABELS = {
+      spring: { name: '春', icon: '🌸', color: '#E91E63', bg: '#FCE4EC' },
+      summer: { name: '夏', icon: '🌻', color: '#EF6C00', bg: '#FFF3E0' },
+      autumn: { name: '秋', icon: '🍁', color: '#BF360C', bg: '#FBE9E7' },
+      winter: { name: '冬', icon: '⛄', color: '#1565C0', bg: '#E3F2FD' },
+      all: { name: '通年定番', icon: '🍽️', color: '#6B4F35', bg: '#FFF2DC' },
+      vegonly: { name: '肉・魚なしヘルシー', icon: '🌱', color: '#2E7D32', bg: '#E8F5E9' }
+    };
+
+    // =========================================================================
+    // 2. 献立データベース（牛肉・豚肉一切なし）
+    //    ・メイン全200種（季節メイン100種 ＋ 肉魚なし55種 ＋ 通年定番45種）
+    //    ・サブ全100種（季節別・通年副菜・汁物）
+    //    ・全300レシピ重複なし収録
+    // =========================================================================
+    const RAW_MAIN_DISHES = {
+      spring: [
+        ["春キャベツと鶏むね肉のガリバタ炒め", "鶏むね肉1枚、春キャベツ1/4玉、にんにく1片、バター10g、醤油大さじ1", "鶏むねをそぎ切りにし片栗粉をまぶす。|フライパンで鶏肉を焼き、ざく切り春キャベツを加える。|バターと醤油を絡めて黒こしょうを振る。", "冷めても柔らかいので翌日のお弁当の主菜にぴったり！", 0],
+        ["サワラのふっくら菜の花あんかけ", "サワラ切り身2切れ、菜の花1/2束、だし汁150ml、醤油・みりん各大さじ1、水溶き片栗粉", "サワラに塩を振りフライパンで両面こんがり焼く。|小鍋でだしと調味料を沸かし、刻んだ菜の花を入れる。|水溶き片栗粉でとろみをつけサワラにかける。", "汁気を切ればお弁当の和風魚おかずになります。", 0],
+        ["新玉ねぎと鶏もも肉の照り焼きチキン", "鶏もも肉1枚、新玉ねぎ1個、醤油・みりん・酒各大さじ1.5、砂糖小さじ2", "鶏もも肉を一口大に切り皮目から焼く。|くし切りの新玉ねぎを加えて蓋をし3分蒸し焼き。|調味料を回しかけ照りが出るまで煮絡める。", "冷めても味がしっかりしていてお弁当の定番に！", 0],
+        ["アスパラとエビのふんわり卵炒め", "むきエビ150g、アスパラ4本、卵3個、鶏ガラスープの素小さじ1、塩こしょう、ごま油", "卵を溶いて半熟状に炒め一度取り出す。|斜め切りアスパラとエビをごま油で炒める。|鶏ガラで味付けし卵を戻してさっと合わせる。", "彩りの緑と黄色がお弁当箱を明るくします。", 0],
+        ["たけのこと鶏ささみのオイスター炒め", "鶏ささみ4本、ゆでたけのこ120g、ピーマン2個、オイスターソース大さじ1、酒大さじ1", "ささみは筋を取りそぎ切り、たけのことピーマンは細切り。|フライパンでささみを炒め色が変わったら野菜投入。|オイスターソースと酒で強火でさっと炒め合わせる。", "細切りで食べやすく、お弁当の隙間にも詰めやすいです。", 0],
+        ["新じゃがと鶏手羽元のほっこり甘辛煮", "鶏手羽元6本、新じゃがいも小6個、水200ml、醤油・みりん各大さじ2、砂糖大さじ1", "鍋で手羽元の表面を軽く焼き、皮付きのまま洗った新じゃがを入れる。|水と調味料を加え落し蓋をして中火で15分煮る。|煮汁が1/3になったら全体を揺すって照りを出す。", "新じゃがは煮崩れしにくいのでお弁当にも◎。", 0],
+        ["サーモンと新玉ねぎのレモンマリネソテー", "生鮭2切れ、新玉ねぎ1/2個、レモン汁大さじ1、オリーブオイル大さじ1、塩こしょう", "鮭に塩こしょうと薄力粉を軽くまぶす。|オリーブオイルで鮭を焼き皿に盛る。|スライス新玉ねぎとレモン汁・残った油を混ぜてかける。", "さっぱり味で温かいままでも冷めても美味しいです。", 0],
+        ["春キャベツとツナの和風蒸し煮", "春キャベツ1/3玉、ツナ缶1缶、しめじ1/2株、めんつゆ(3倍)大さじ2、水50ml", "フライパンにざく切りキャベツとしめじを敷き詰める。|ツナ缶を油ごと乗せ、めんつゆと水を回しかける。|蓋をして中火で6分蒸し煮にし全体を混ぜる。", "5分で仕込める超時短メニュー！残りはスープジャーにも。", 0],
+        ["鶏ひき肉とグリンピースのふんわりつくね", "鶏ひき肉250g、グリンピース(むき身)50g、長ねぎ1/2本、片栗粉大さじ1、照り焼きタレ", "ひき肉・みじんねぎ・グリンピース・片栗粉をよく練る。|小判型に丸めてフライパンで両面焼き蒸し焼きに。|醤油・みりん・砂糖を絡めて照り焼きにする。", "小さめに作っておけばそのままお弁当の主役に！", 0],
+        ["あさりと春キャベツの酒蒸しフライパン", "あさり(砂抜き済)250g、春キャベツ1/4玉、にんにく1片、酒大さじ3、バター10g、醤油少々", "フライパンにキャベツ・あさり・薄切りにんにくを入れる。|酒を振り蓋をしてあさりの口が開くまで中火で蒸す。|仕上げにバターと醤油を垂らして香りをつける。", "あさりの旨味がキャベツに染みてご飯が進みます。", 0],
+        ["鶏むね肉とスナップエンドウの塩麹炒め", "鶏むね肉1枚、スナップエンドウ10本、塩麹大さじ1.5、酒大さじ1、ごま油大さじ1", "鶏むねを削ぎ切りにし塩麹を揉み込み10分置く。|スナップエンドウは筋を取り半分に割る。|ごま油で鶏肉とエンドウを炒め酒を振って蓋をし2分蒸す。", "塩麹効果で翌日のお弁当でもお肉がしっとり！", 0],
+        ["カツオのたたき風・新玉ねぎたっぷり薬味ポン酢", "カツオたたき1柵、新玉ねぎ1/2個、大葉5枚、みょうが1個、ポン酢大さじ3、ごま油小さじ1", "新玉ねぎは薄切りにして水にさらし水気を切る。|カツオを1cm幅に切り皿に並べる。|新玉ねぎと千切り薬味を山盛りに乗せポン酢とごま油をかける。", "火を使わず5分で完成する春のごちそう！", 0],
+        ["厚揚げと春野菜の味噌マヨチーズ焼き", "厚揚げ2枚、春キャベツ2枚、新玉ねぎ1/4個、味噌・マヨネーズ各大さじ1、ピザ用チーズ", "一口大の厚揚げとざく切り野菜を耐熱皿に並べる。|混ぜた味噌マヨを塗りチーズを散らす。|トースターまたはグリルで焼き色がつくまで8分焼く。", "トースター任せで洗い物も少なくラクチン！", 0],
+        ["鶏ささみの大葉チーズ挟み焼き", "鶏ささみ4本、大葉4枚、スライスチーズ2枚、塩こしょう、薄力粉、油", "ささみを観音開きにして麺棒などで軽く伸ばす。|大葉と半分に折ったチーズを挟み薄力粉をまぶす。|フライパンで両面こんがり焼き蓋をして2分蒸し焼きに。", "断面が綺麗でお弁当のおかずとしても大人気！", 0],
+        ["サバ缶と新じゃがのカレー炒め", "サバ水煮缶1缶、新じゃがいも2個、ピーマン2個、カレー粉小さじ1.5、醤油小さじ2", "新じゃがは一口大に切りレンジで3分加熱する。|フライパンでじゃがいもとピーマンを炒める。|サバ缶(汁少し)とカレー粉・醤油を加え炒め合わせる。", "カレー風味で冷めても美味しくお弁当向きです。", 0],
+        ["エビとそら豆の塩バター炒め", "むきエビ150g、そら豆10さや、酒大さじ1、バター10g、塩こしょう", "そら豆はさやから出し薄皮に切れ目を入れて2分茹でる。|フライパンでエビを炒め色が変わったら酒を振る。|皮をむいたそら豆とバター・塩こしょうでサッと炒める。", "春の鮮やかな緑が食卓を華やかにします。", 0],
+        ["鶏もも肉とアスパラの粒マスタードクリーム煮", "鶏もも肉1枚、アスパラ4本、牛乳150ml、粒マスタード大さじ1、コンソメ小さじ1、薄力粉", "一口大の鶏肉に塩こしょうと薄力粉をまぶして焼く。|斜め切りアスパラと牛乳・コンソメを入れ5分煮る。|粒マスタードを溶かし軽くとろみがついたら完成。", "パンにもご飯にも合うおしゃれな時短煮込み。", 0],
+        ["タラのムニエル・春菊とトマトのソース", "生タラ2切れ、ミニトマト6個、春菊2本、バター10g、醤油大さじ1、薄力粉", "タラに塩こしょうと薄力粉をまぶしバターで焼く。|タラを取り出したフライパンで刻んだトマトと春菊を炒める。|醤油を加えてソースにしタラの上にかける。", "魚が苦手な人でも食べやすいバター醤油味。", 0],
+        ["油揚げの鶏ひき肉＆ひじき詰め煮", "油揚げ3枚、鶏ひき肉150g、芽ひじき(乾燥)大さじ1、だし汁200ml、醤油・みりん各大さじ1.5", "戻したひじきと鶏ひき肉を混ぜ半分に切った油揚げに詰める。|口を爪楊枝で留め、だしと調味料を入れた鍋に並べる。|落し蓋をして弱めの中火で12分煮含める。", "半分に切ってお弁当に入れるとボリューム満点！", 0],
+        ["ブリの照り焼き・焼き新ねぎ添え", "ブリ切り身2切れ、長ねぎ1本、醤油・みりん・酒各大さじ1.5、砂糖小さじ1", "ブリに軽く塩を振り10分置いて水気を拭く。|フライパンでブリとぶつ切り長ねぎを両面焼く。|合わせた調味料を絡めて照りよく焼き上げる。", "定番の照り焼きは冷めても身が固くなりにくいです。", 0],
+        ["鶏むね肉のチキン南蛮風・新玉ねぎタルタル", "鶏むね肉1枚、卵1個、新玉ねぎ1/4個、マヨネーズ大さじ2、甘酢(醤油・酢・砂糖各大さじ1.5)", "そぎ切り鶏むねに片栗粉をつけ多めの油で揚げ焼きにし甘酢へ。|ゆで卵とみじん新玉ねぎ・マヨを混ぜタルタルを作る。|皿に盛った鶏肉にたっぷりタルタルをかける。", "タルタルを別添えにすれば翌日のお弁当にも！", 0],
+        ["イカと春キャベツのピリ辛味噌炒め", "ロールイカ150g、春キャベツ1/4玉、味噌・酒・みりん各大さじ1、豆板醤小さじ1/2", "イカは食べやすく切り、キャベツはざく切りにする。|フライパンでイカをさっと炒めキャベツを加える。|混ぜた味噌ダレを絡めて強火で手早く仕上げる。", "イカの旨味と甘辛味噌でご飯が止まりません。", 0],
+        ["【凝った一品】鶏ひき肉と春キャベツの和風ロールキャベツ", "春キャベツ6枚、鶏ひき肉250g、新玉ねぎ1/2個、片栗粉大さじ1、だし汁300ml、醤油・みりん各大さじ1.5", "キャベツをレンジで2分加熱し芯を削ぐ。|みじん新玉ねぎと鶏ひき肉・片栗粉を練りキャベツで巻く。|鍋に隙間なく並べだしと調味料で15分コトコト煮る。", "お出汁が染みたロールキャベツは翌日のお弁当にも◎。", 1],
+        ["【凝った一品】サワラと春野菜のクッキングシート包み蒸し", "サワラ2切れ、アスパラ3本、新玉ねぎ1/4個、しめじ1/3株、白ワイン(または酒)大さじ2、バター10g", "シートに薄切り玉ねぎ・サワラ・野菜を乗せ塩こしょう。|酒とバターを乗せてキャンディ状にしっかり包む。|フライパンに並べ水を少し入れ蓋をして10分蒸し焼きに。", "包んだまま食卓に出せて洗い物ほぼゼロのごちそう！", 1],
+        ["【凝った一品】たけのこと鶏つくねの湯葉風とろみ餡", "鶏ひき肉200g、ゆでたけのこ80g、長ねぎ1/2本、だし汁250ml、醤油・みりん各大さじ1、水溶き片栗粉", "刻んだたけのことひき肉を練り団子にしてだし汁で煮る。|アクを取り醤油とみりんで味を調える。|水溶き片栗粉でとろみをつけおろし生姜を添える。", "上品な和食屋さん風の味が家で簡単に作れます。", 1]
+      ],
+      summer: [
+        ["鶏むね肉と茄子のさっぱり南蛮漬け", "鶏むね肉1枚、茄子2本、ピーマン2個、ポン酢大さじ4、砂糖大さじ1、ごま油大さじ1", "そぎ切り鶏むねに片栗粉をまぶし茄子・ピーマンと一緒に焼く。|保存容器にポン酢・砂糖・ごま油を混ぜておく。|焼きたての具材を熱いうちに漬け込み10分馴染ませる。", "冷蔵庫で冷やしても美味しく、翌日の弁当にも最適！", 0],
+        ["ゴーヤチャンプルー（ツナ＆厚揚げで満足感）", "ゴーヤ1/2本、厚揚げ1枚、ツナ缶1缶、卵2個、醤油大さじ1、かつお節1パック", "ゴーヤは薄切りにして塩もみし水気を絞る。|フライパンで厚揚げとゴーヤ・ツナを炒め醤油で味付け。|溶き卵を回し入れ半熟で火を止めかつお節を振る。", "お肉なしでも厚揚げとツナで食べ応え抜群！", 0],
+        ["トマトと卵のふんわり中華炒め", "トマト2個、卵3個、鶏ガラスープの素小さじ1、砂糖小さじ1、塩こしょう、ごま油大さじ1", "卵に塩少々と砂糖を混ぜ半熟スクランブルにして取り出す。|くし切りトマトをごま油でサッと炒め鶏ガラを振る。|卵を戻し入れて大きく2〜3回混ぜたら完成。", "5分で完成！赤と黄色のコントラストが食欲をそそります。", 0],
+        ["鶏ささみときゅうりの棒々鶏（バンバンジー）風", "鶏ささみ4本、きゅうり1本、トマト1個、すりごま・マヨネーズ・醤油・酢各大さじ1、砂糖小さじ1", "ささみに酒を振りレンジで3分加熱して冷まし手で割く。|千切りきゅうりとトマトを皿に敷きささみを乗せる。|混ぜ合わせた濃厚ごまダレをたっぷりかける。", "火を使わず夏に嬉しい！タレ別添えでお弁当にも。", 0],
+        ["オクラと鶏もも肉の梅ポン酢ソテー", "鶏もも肉1枚、オクラ1袋(8本)、梅干し2個、ポン酢大さじ2、酒大さじ1", "一口大の鶏もも肉を皮目からこんがり焼く。|斜め半分のオクラと酒を加え蓋をして2分蒸し焼き。|叩いた梅肉とポン酢を絡めてさっぱり仕上げる。", "梅のクエン酸で夏バテ予防！お弁当にも傷みにくく◎。", 0],
+        ["ズッキーニと鶏むね肉のレモンペッパー炒め", "鶏むね肉1枚、ズッキーニ1本、レモン汁大さじ1、鶏ガラスープの素小さじ1、粗挽き黒こしょう", "半月切りのズッキーニとそぎ切り鶏むねを油で炒める。|火が通ったら鶏ガラとレモン汁を回しかける。|仕上げに粗挽き黒こしょうをたっぷり振る。", "ズッキーニがジューシーで冷めても美味しい一皿。", 0],
+        ["サバ缶と夏野菜のラタトゥイユ風トマト煮", "サバ水煮缶1缶、茄子1本、ズッキーニ1/2本、トマト缶1/2缶、コンソメ小さじ1、にんにく", "一口大に切った茄子とズッキーニをオリーブオイルで炒める。|トマト缶・サバ缶・コンソメを加え蓋をして8分煮込む。|塩こしょうで味を調えお好みで粉チーズを振る。", "パンにもご飯にもパスタにも合う万能おかず。", 0],
+        ["茄子と鶏ひき肉の甘味噌そぼろ炒め", "茄子3本、鶏ひき肉200g、ピーマン2個、味噌・みりん・砂糖各大さじ1、醤油小さじ1", "乱切り茄子を油でしんなりするまで炒めて一度出す。|鶏ひき肉とピーマンを炒め、茄子を戻す。|混ぜた甘味噌ダレを絡めてツヤよく仕上げる。", "ご飯にのせてそぼろ丼弁当にするのもおすすめ！", 0],
+        ["カジキマグロのカレー粉ムニエル", "カジキマグロ2切れ、ピーマン2個、カレー粉小さじ1、薄力粉大さじ1、バター10g、醤油小さじ1", "カジキに塩こしょう・カレー粉・薄力粉をまぶす。|バターを溶かしたフライパンで両面焼き細切りピーマンも炒める。|仕上げに醤油をジュッと回しかけて香ばしく。", "骨がなく食べやすいカジキはお弁当の魚おかずに最高！", 0],
+        ["とうもろこしとエビの塩バター炒め", "むきエビ150g、とうもろこし1本(または缶詰100g)、バター10g、醤油小さじ1、黒こしょう", "とうもろこしは包丁で実を削ぎ落とす。|フライパンでエビととうもろこしを中火で炒める。|バターと醤油を絡め黒こしょうを振る。", "甘みたっぷりのとうもろこしでお箸が止まりません。", 0],
+        ["冷しゃぶ風・茹で鶏むねの香味ダレがけ", "鶏むね肉1枚、レタス3枚、長ねぎ1/2本、おろし生姜、醤油大さじ2、酢大さじ1.5、ごま油大さじ1", "鶏むね肉を薄切りにし片栗粉をまぶして熱湯で2分茹で氷水へ。|ちぎったレタスの上に水気を切った鶏肉を盛る。|みじんねぎと調味料を混ぜた香味ダレをかける。", "片栗粉コーティングで驚くほどツルッと柔らか！", 0],
+        ["ピーマンとちくわと鶏ささみのチンジャオロース風", "鶏ささみ3本、ピーマン4個、ちくわ2本、オイスターソース大さじ1、醤油小さじ1、酒大さじ1", "ささみ・ピーマン・ちくわをすべて細切りにする。|フライパンでごま油を熱し具材を強火でサッと炒める。|調味料を絡めてシャキッと食感が残るうちに皿へ。", "彩りが良く冷めても美味しいのでお弁当に大活躍。", 0],
+        ["タコときゅうりとトマトのガリシア風炒め", "ゆでタコ150g、きゅうり1本、ミニトマト8個、にんにく1片、オリーブオイル大さじ1.5、塩", "タコときゅうりは乱切り、ミニトマトは半分に切る。|オリーブオイルでにんにくを熱しタコときゅうりを強火で1分炒める。|トマトを加え塩で味を調えたら完成。", "きゅうりを炒めるとポリポリ食感でクセになります。", 0],
+        ["厚揚げの夏野菜カレーあんかけ", "厚揚げ2枚、オクラ5本、ミニトマト6個、だし汁150ml、カレー粉小さじ1、めんつゆ大さじ1.5、片栗粉", "厚揚げを一口大に切りフライパンでカリッと焼く。|小鍋でだし・めんつゆ・カレー粉・刻み野菜を煮立てる。|水溶き片栗粉でとろみをつけ厚揚げにかける。", "スパイシーな和風あんがお財布にも優しく満足感大！", 0],
+        ["鮭のちゃんちゃん焼き風ホイル焼き", "生鮭2切れ、キャベツ2枚、ピーマン1個、しめじ1/3株、味噌・みりん各大さじ1、バター10g", "アルミホイルに野菜を敷き鮭を乗せて混ぜた味噌ダレを塗る。|バターを乗せてホイルをしっかり閉じる。|フライパンに並べ蓋をして中火で10分蒸し焼きにする。", "ホイルごと食卓に出せて後片付けもラクラク。", 0],
+        ["枝豆と鶏ひき肉のふんわり落とし揚げ", "鶏ひき肉200g、むき枝豆60g、豆腐100g、片栗粉大さじ1.5、塩小さじ1/3、油", "水切りした豆腐・ひき肉・枝豆・片栗粉・塩をよく混ぜる。|スプーンですくい1cmの油を熱したフライパンへ落とす。|両面きつね色になるまで揚げ焼きにする。", "冷めてもふわふわでお弁当の隙間埋めにも便利！", 0],
+        ["イカとオクラのバター醤油炒め", "イカ150g、オクラ1袋、バター10g、醤油大さじ1、おろしにんにく少々", "オクラはガクを取り斜め半分に切る。|フライパンでイカとオクラを中火で炒める。|バター・にんにく・醤油を加えてサッと絡める。", "オクラのとろみで調味料がよく絡みます。", 0],
+        ["鶏もも肉のタンドリーチキン風ヨーグルト焼き", "鶏もも肉1枚、無糖ヨーグルト大さじ2、カレー粉小さじ1.5、ケチャップ大さじ1、塩小さじ1/3", "一口大の鶏もも肉を調味料すべてに10分以上漬ける。|フライパンに油を熱し中火で両面じっくり焼く。|蓋をして3分蒸し焼きにし中まで火を通す。", "前夜に漬けておけば朝焼くだけで豪華なお弁当にも！", 0],
+        ["茄子とツナのトマトパスタ風おかず炒め", "茄子2本、ツナ缶1缶、ミニトマト8個、コンソメ小さじ1、オリーブオイル大さじ1、パセリ", "乱切り茄子をオリーブオイルでしんなりするまで炒める。|ツナ缶と半分に切ったトマト・コンソメを加え2分炒める。|黒こしょうとパセリを振って仕上げる。", "パスタに和えれば休日ランチにも早変わり。", 0],
+        ["アスパラと鮭のガリバタ醤油炒め", "生鮭2切れ、アスパラ4本、バター10g、醤油大さじ1、にんにくチューブ2cm", "鮭は一口大に切り薄力粉をまぶし、アスパラは斜め切り。|フライパンで鮭を焼きアスパラを加えて炒め合わせる。|バター・にんにく・醤油を絡めて香ばしく仕上げる。", "ご飯がどんどん進む定番の間違いない組み合わせ。", 0],
+        ["鶏むね肉とみょうがのさっぱり塩炒め", "鶏むね肉1枚、みょうが3個、きゅうり1本、鶏ガラスープの素小さじ1.5、ごま油大さじ1", "鶏むねを細切りにし片栗粉をまぶしてごま油で炒める。|拍子木切りのきゅうりと千切りみょうがを加える。|鶏ガラと塩こしょうでサッと炒め合わせる。", "みょうがの爽やかな香りで夏でも食欲全開！", 0],
+        ["エビとズッキーニのチリソース炒め", "むきエビ150g、ズッキーニ1本、ケチャップ大さじ2、鶏ガラスープの素小さじ1、豆板醤小さじ1/3、砂糖小さじ1", "エビは片栗粉をまぶし、ズッキーニは半月切りにする。|フライパンでエビとズッキーニを炒める。|混ぜたチリソースと水大さじ2を加えとろみがつくまで絡める。", "辛さ控えめで食べやすく彩りも鮮やかな中華おかず。", 0],
+        ["【凝った一品】鶏ひき肉と夏野菜のドライカレー（目玉焼きのせ）", "鶏ひき肉250g、茄子1本、ピーマン2個、玉ねぎ1/2個、カレー粉大さじ1、ケチャップ・ウスター各大さじ1、卵2個", "野菜をすべてみじん切りにし鶏ひき肉と一緒に炒める。|カレー粉と調味料・水50mlを加え汁気がなくなるまで煮詰める。|ご飯に盛り別で焼いた半熟目玉焼きを乗せる。", "余ったドライカレーは翌日のお弁当ご飯に最高！", 1],
+        ["【凝った一品】アジの南蛮漬け・たっぷり夏野菜マリネ", "小アジ(またはアジ切り身)200g、パプリカ1/2個、玉ねぎ1/2個、きゅうり1/2本、酢・だし汁各大さじ3、醤油大さじ1.5、砂糖大さじ1", "小鍋で南蛮酢をひと煮立ちさせ千切り野菜を浸しておく。|アジに塩と片栗粉をまぶしカリッと揚げ焼きにする。|熱いうちに南蛮酢に漬け込み冷蔵庫で冷やす。", "作り置きできる夏の定番ごちそう魚料理。", 1],
+        ["【凝った一品】鶏ささみと大葉のサクサク手作り春巻き", "春巻きの皮6枚、鶏ささみ3本、大葉6枚、スライスチーズ3枚、梅肉少々、水溶き薄力粉", "茹でて割いたささみ・大葉・チーズ・梅肉を春巻きの皮で巻く。|巻き終わりに水溶き薄力粉をつけてしっかり留める。|フライパンに1cmの油を熱し両面きつね色に揚げ焼きにする。", "パリッと香ばしく冷めても美味しいのでお弁当にも！", 1]
+      ],
+      autumn: [
+        ["秋鮭ときのこのバター醤油ホイル焼き", "生秋鮭2切れ、しめじ1/2株、エリンギ1本、バター15g、醤油大さじ1、レモン(あれば)", "ホイルに鮭とほぐしたきのこを乗せ塩こしょう。|バターを乗せてホイルをしっかり包みフライパンへ。|蓋をして中火で10分蒸し焼きにし醤油を垂らす。", "きのこの旨味を吸った秋鮭は絶品！", 0],
+        ["さつまいもと鶏もも肉の甘辛ごま絡め", "鶏もも肉1枚、さつまいも1/2本、醤油・みりん各大さじ1.5、砂糖大さじ1、黒いりごま", "乱切りさつまいもをレンジで3分加熱する。|フライパンで一口大の鶏もも肉を焼きさつまいもを加える。|調味料を煮絡め仕上げに黒ごまをたっぷり振る。", "お弁当の定番「大学芋風チキン」で翌日も大活躍！", 0],
+        ["サバの味噌煮缶で時短！きのこたっぷり卵とじ", "サバ味噌煮缶1缶、しめじ1/2株、長ねぎ1/2本、卵2個、水50ml、おろし生姜少々", "小さめのフライパンにサバ味噌缶(汁ごと)と水・きのこ・ねぎを入れる。|中火で3分煮てきのこに火を通す。|溶き卵を回し入れ蓋をして半熟になったら完成。", "包丁ほぼ不要・5分で完成する秋の節約メイン！", 0],
+        ["蓮根と鶏ひき肉のシャキシャキつくね焼き", "鶏ひき肉250g、蓮根100g、片栗粉大さじ1、おろし生姜、醤油・みりん各大さじ1.5、砂糖小さじ2", "蓮根は粗みじん切りにしひき肉・片栗粉・生姜とよく練る。|小判型に成形しフライパンで両面こんがり焼く。|甘辛タレを絡めて照りよく仕上げる。", "蓮根の歯ごたえが楽しくお弁当にもぴったり！", 0],
+        ["秋茄子と鶏むね肉の南蛮風ごまポン炒め", "鶏むね肉1枚、茄子2本、ポン酢大さじ2.5、すりごま大さじ1.5、ごま油大さじ1", "そぎ切り鶏むねに片栗粉をまぶし乱切り茄子と一緒に焼く。|茄子がとろっとしたらポン酢を回しかける。|火を止めてすりごまをたっぷり絡める。", "すりごまがポン酢を吸い込みお弁当でも汁漏れしにくい！", 0],
+        ["さんまの蒲焼き風フライパンソテー", "さんま(3枚おろし)2尾分、片栗粉大さじ1.5、醤油・みりん・酒各大さじ1.5、砂糖大さじ1、山椒", "さんまを半分に切り片栗粉を薄くまぶす。|フライパンで皮目から両面カリッと焼く。|余分な油を拭き調味料を絡めて照り焼きにする。", "香ばしい蒲焼きタレでご飯が何杯でもいけます。", 0],
+        ["かぼちゃと鶏もも肉のほくほくクリーム煮", "鶏もも肉1枚、かぼちゃ1/6個、玉ねぎ1/2個、牛乳200ml、コンソメ小さじ1.5、薄力粉大さじ1", "一口大のかぼちゃをレンジで2分半加熱する。|鶏肉と薄切り玉ねぎを炒め薄力粉を振り入れて馴染ませる。|牛乳・コンソメ・かぼちゃを加えとろみがつくまで5分煮る。", "かぼちゃの自然な甘みで心も体も温まります。", 0],
+        ["舞茸と鶏ささみのバターポン酢炒め", "鶏ささみ4本、舞茸1パック、バター10g、ポン酢大さじ2、黒こしょう", "そぎ切りささみに片栗粉をまぶしほぐした舞茸と炒める。|火が通ったらバターとポン酢を加え強火でサッと絡める。|黒こしょうを振って香りを引き立てる。", "舞茸の酵素でささみが驚くほど柔らかくなります！", 0],
+        ["厚揚げときのこのあんかけステーキ", "厚揚げ2枚、えのき1/2袋、しめじ1/2株、だし汁150ml、醤油・みりん各大さじ1、水溶き片栗粉", "厚揚げをフライパンで両面カリッと焼き皿に盛る。|同じフライパンできのこ・だし・調味料を2分煮る。|水溶き片栗粉でとろみをつけ厚揚げにかける。", "低コストなのにボリューム満点のヘルシー主菜。", 0],
+        ["鶏むね肉とごぼうの甘辛きんぴら炒め", "鶏むね肉1枚、ごぼう1/2本、にんじん1/3本、醤油・みりん各大さじ1.5、砂糖小さじ2、いりごま", "ごぼうはささがき、にんじんと鶏むねは細切りにする。|ごま油で具材を炒めしんなりしたら調味料を加える。|汁気が飛ぶまで炒め合わせいりごまを振る。", "食物繊維たっぷり！お弁当のおかずにも相性抜群。", 0],
+        ["生鮭とじゃがいものガリバタ醤油炒め", "生鮭2切れ、じゃがいも2個、バター10g、醤油大さじ1、にんにくチューブ2cm、パセリ", "一口大のじゃがいもをレンジで3分半加熱する。|一口大に切った鮭に薄力粉をまぶしフライパンで焼く。|じゃがいもを加えバター・にんにく・醤油で香ばしく絡める。", "ほくほくじゃがいもと鮭の黄金コンビ！", 0],
+        ["里芋と鶏手羽先のほっこり煮物", "鶏手羽先6本、里芋(洗い里芋)6個、だし汁250ml、醤油・みりん各大さじ2、砂糖大さじ1", "手羽先は関節で切り鍋で軽く焼き色をつける。|皮をむいた里芋とだし・調味料を入れ落し蓋をして15分煮る。|煮汁が少なくなったら鍋を揺すって照りを出す。", "秋の味覚・里芋がねっとり美味しい和食の定番。", 0],
+        ["エリンギと鶏もも肉のオイスターソース炒め", "鶏もも肉1枚、エリンギ2本、ピーマン2個、オイスターソース大さじ1、酒大さじ1、にんにく", "エリンギは手で縦に裂き鶏肉・ピーマンは一口大に切る。|フライパンで鶏肉を焼きエリンギとピーマンを加える。|オイスターソースと酒を絡めて強火で仕上げる。", "エリンギのコリコリ食感が楽しいご飯泥棒おかず。", 0],
+        ["鯖の竜田揚げ・おろしポン酢添え", "塩サバ(または生サバ切り身)2切れ、片栗粉大さじ2、大根5cm、ポン酢大さじ2、油", "サバを一口大に切り水気を拭いて片栗粉をまぶす。|フライパンに1cmの油を熱し両面カリッと揚げ焼きに。|おろした大根とポン酢をたっぷりかけていただく。", "魚嫌いでもサクサク食べやすい人気の竜田揚げ。", 0],
+        ["しめじと鶏ひき肉の和風オムレツ", "卵3個、鶏ひき肉120g、しめじ1/2株、めんつゆ(3倍)大さじ1.5、砂糖小さじ1、油", "フライパンで鶏ひき肉としめじを炒めめんつゆ半量で味付け。|ボウルで卵・残りめんつゆ・砂糖を混ぜ具材を合わせる。|フライパンに戻し両面ふんわり焼いて切り分ける。", "切り分けてお弁当の隙間に入れると彩りも綺麗！", 0],
+        ["蓮根とエビの塩きんぴら", "むきエビ150g、蓮根120g、ごま油大さじ1、鶏ガラスープの素小さじ1、酒大さじ1、黒こしょう", "蓮根は薄いいちょう切りにし水にさらす。|ごま油でエビと蓮根を炒め酒と鶏ガラを加える。|シャキシャキ感が残るうちに黒こしょうを振る。", "白いご飯にもお酒のおつまみにも合う一皿。", 0],
+        ["鶏むね肉とさつまいものレモン煮", "鶏むね肉1枚、さつまいも1/2本、水150ml、砂糖大さじ1.5、醤油大さじ1、レモン汁大さじ1", "そぎ切り鶏むねに片栗粉をまぶし鍋で輪切りさつまいもと並べる。|水・砂糖・醤油を入れ蓋をして中火で8分煮る。|仕上げにレモン汁を回しかけて爽やかに。", "さっぱり甘酸っぱくお弁当の箸休め兼メインにも。", 0],
+        ["タラときのこの味噌バター焼き", "生タラ2切れ、えのき1/2袋、しめじ1/3株、味噌・みりん各大さじ1、バター10g", "タラに塩を振り水気を拭いて薄力粉をまぶす。|バターを溶かしたフライパンでタラときのこを焼く。|溶いた味噌みりんを絡めて香ばしく焼き上げる。", "淡白なタラが濃厚味噌バターでごちそうに！", 0],
+        ["油揚げのきのこ＆鶏そぼろ挟み焼き", "油揚げ2枚、鶏ひき肉120g、しいたけ2枚、長ねぎ1/3本、片栗粉小さじ2、ポン酢", "刻んだしいたけ・ねぎ・ひき肉・片栗粉をよく練る。|袋状に開いた油揚げに詰めて平らに押さえる。|フライパンで両面カリッと蒸し焼きにしポン酢で食べる。", "外はサクサク中はジューシー！切り分けてお弁当にも。", 0],
+        ["秋鮭の南蛮タルタル焼き", "生秋鮭2切れ、卵1個、玉ねぎ1/4個、マヨネーズ大さじ2、ポン酢大さじ1.5、薄力粉", "鮭に塩こしょうと薄力粉をまぶしフライパンで焼く。|刻んだゆで卵と玉ねぎ・マヨを混ぜタルタルを作る。|焼いた鮭にポン酢を絡めタルタルをたっぷり乗せる。", "お弁当に入れる時はタルタルを下に敷くと蓋につきません。", 0],
+        ["鶏もも肉と長ねぎの焼き鳥風塩ダレ炒め", "鶏もも肉1枚、長ねぎ1本、鶏ガラスープの素小さじ1、酒大さじ1、レモン汁小さじ1、ごま油", "鶏もも肉とぶつ切り長ねぎをフライパンでこんがり焼く。|余分な脂を拭き酒・鶏ガラ・ごま油を絡める。|仕上げにレモン汁を少し垂らしてさっぱりと。", "フライパンひとつで居酒屋さんの焼き鳥気分！", 0],
+        ["イカと里芋のほっこり煮っころがし", "ロールイカ150g、里芋5個、だし汁200ml、醤油・みりん各大さじ1.5、砂糖大さじ1", "皮をむいた里芋と食べやすく切ったイカを鍋に入れる。|だしと調味料を加え落し蓋をして12分煮る。|イカが固くならないよう最後強火で煮汁を絡める。", "イカの旨味が里芋に染み込んだほっとする和食。", 0],
+        ["【凝った一品】秋鮭ときのこの和風クリームグラタン", "生秋鮭2切れ、しめじ1/2株、玉ねぎ1/2個、牛乳250ml、バター15g、薄力粉大さじ1.5、コンソメ小さじ1、チーズ", "バターで鮭・玉ねぎ・きのこを炒め薄力粉を振り入れて馴染ませる。|牛乳とコンソメを少しずつ加えとろみがつくまで混ぜる。|耐熱皿に移しチーズを乗せてトースターで8分焼く。", "肌寒い秋の夜に嬉しい熱々クリーミーグラタン！", 1],
+        ["【凝った一品】蓮根のはさみ揚げ・甘酢あんかけ", "蓮根150g、鶏ひき肉200g、大葉4枚、片栗粉大さじ2、甘酢(醤油・酢・砂糖各大さじ1.5、水大さじ2)", "5mm幅の輪切り蓮根に片栗粉を振り大葉と鶏ひき肉を挟む。|多めの油で両面カリッと揚げ焼きにする。|小鍋で沸かした甘酢あんを回しかけて完成。", "断面が可愛く冷めても美味しいのでお弁当にも大人気！", 1],
+        ["【凝った一品】鶏手羽元と根菜の黒酢ほろほろ煮", "鶏手羽元6本、蓮根80g、にんじん1/2本、黒酢(または穀物酢)大さじ3、醤油・みりん各大さじ2、砂糖大さじ1.5", "鍋で手羽元と乱切り根菜を焼き色がつくまで炒める。|調味料と水150mlを入れ落し蓋をして20分弱めの中火で煮込む。|煮汁にツヤが出たら器に盛りゆで卵(任意)を添える。", "お酢の力で鶏肉が驚くほど柔らかく仕上がります。", 1]
+      ],
+      winter: [
+        ["鶏もも肉と白菜のトロトロうま塩煮", "鶏もも肉1枚、白菜1/4玉、水200ml、鶏ガラスープの素小さじ2、酒大さじ1、水溶き片栗粉", "一口大の鶏肉を鍋で焼きざく切り白菜の芯と水・調味料を入れる。|蓋をして中火で8分煮て葉の部分も加え2分煮る。|水溶き片栗粉でとろみをつけごま油を数滴垂らす。", "冬の安い白菜がたっぷり食べられる節約＆温活おかず！", 0],
+        ["ブリと大根のフライパン照り煮（時短ぶり大根）", "ブリ切り身2切れ、大根6cm、水150ml、醤油・みりん各大さじ2、砂糖大さじ1、おろし生姜", "大根は1cm厚さの半月切りにしレンジで4分下茹でする。|フライパンでブリを両面焼き大根と調味料・水を入れる。|落し蓋をして中火で8分煮詰め照りを出す。", "大根をレンジ加熱することで15分で味が染み染みに！", 0],
+        ["タラと豆腐のピリ辛スンドゥブ風チゲ鍋", "生タラ2切れ、絹ごし豆腐1丁、長ねぎ1/2本、キムチ80g、水250ml、味噌大さじ1、鶏ガラ小さじ1", "小鍋に水・味噌・鶏ガラ・キムチを入れて沸かす。|一口大のタラと大きくすくった豆腐・斜め切りねぎを入れる。|5分ほど煮て仕上げに卵を落としても美味しい！", "体の芯からポカポカ温まる冬の定番一人鍋風。", 0],
+        ["鶏むね肉とほうれん草のガリバタ醤油ソテー", "鶏むね肉1枚、ほうれん草1/2束、バター10g、醤油大さじ1、にんにくチューブ2cm", "そぎ切り鶏むねに片栗粉をまぶしフライパンで焼く。|ざく切りほうれん草を加えサッと炒め合わせる。|バター・にんにく・醤油を絡めて黒こしょうを振る。", "冬の甘みが増したほうれん草が主役級に美味しくなります。", 0],
+        ["大根と鶏手羽元のぽかぽか生姜煮", "鶏手羽元6本、大根8cm、水250ml、醤油・みりん各大さじ2、砂糖大さじ1、おろし生姜大さじ1", "大根は厚めのいちょう切りにし手羽元と一緒に鍋へ。|水・調味料・生姜を入れ落し蓋をして中火で15分煮る。|火を止めて少し置くとさらに味が染み込みます。", "生姜たっぷりで冷え性対策にもぴったり！", 0],
+        ["鮭と白菜の豆乳味噌クリーム煮", "生鮭2切れ、白菜2枚、しめじ1/2株、無調整豆乳200ml、味噌大さじ1、コンソメ小さじ1", "一口大の鮭に塩こしょうと薄力粉をまぶしフライパンで焼く。|ざく切り白菜としめじ・水50mlを入れ蓋をして4分蒸す。|豆乳と溶いた味噌・コンソメを加え沸騰直前で火を止める。", "和風シチューのような優しい味わいで冬に大好評。", 0],
+        ["厚揚げと小松菜の鶏そぼろあんかけ", "厚揚げ2枚、小松菜1/2束、鶏ひき肉120g、だし汁150ml、醤油・みりん各大さじ1、水溶き片栗粉", "厚揚げは一口大に切りフライパンで焼き皿に盛る。|ひき肉とざく切り小松菜を炒めだしと調味料で2分煮る。|水溶き片栗粉でとろみをつけ厚揚げにかける。", "小松菜のシャキッと感と熱々あんが絶妙！", 0],
+        ["長ねぎと鶏もも肉のねぎま風照り焼き", "鶏もも肉1枚、長ねぎ2本、醤油・みりん・酒各大さじ1.5、砂糖小さじ1", "ぶつ切り長ねぎをフライパンで焼き色がつくまで焼き一度出す。|一口大の鶏もも肉を皮目から焼きねぎを戻す。|調味料を絡めて照り焼きにし七味唐辛子を振る。", "冬の甘い長ねぎが主役！お弁当のおかずにも最適。", 0],
+        ["サバ缶と白菜のすき焼き風卵とじ", "サバ水煮缶1缶、白菜2枚、長ねぎ1/2本、焼き豆腐1/2丁、醤油・みりん・砂糖各大さじ1.5、卵2個", "フライパンに白菜・ねぎ・豆腐・サバ缶(汁ごと)と調味料を入れる。|中火で6分煮て具材に味を染み込ませる。|溶き卵を回し入れて半熟で火を止める。", "お肉なしでもすき焼き風の甘辛味で大満足！", 0],
+        ["かぶと鶏ひき肉のそぼろとろみ煮", "かぶ3個、鶏ひき肉150g、だし汁200ml、醤油・みりん各大さじ1、塩少々、水溶き片栗粉", "かぶはくし切り、葉は小口切りにする。|鍋でひき肉を炒めかぶとだし・調味料を入れ6分煮る。|かぶの葉を加え水溶き片栗粉でとろみをつける。", "とろとろに柔らかくなったかぶが胃腸にも優しい一皿。", 0],
+        ["春菊とちくわと鶏ささみのわさびマヨサラダメイン", "鶏ささみ4本、春菊1/2束、ちくわ2本、マヨネーズ大さじ2、醤油小さじ1.5、わさび小さじ1/2", "ささみは酒を振りレンジで3分加熱して割く。|春菊は葉を摘み(茎は薄切り)、ちくわは斜め切り。|混ぜたわさびマヨ醤油で全体を和えて完成。", "冬の柔らかい春菊は生でも美味しく香り豊か！", 0],
+        ["蓮根と鶏もも肉の黒酢照り焼き", "鶏もも肉1枚、蓮根100g、黒酢(または酢)大さじ1.5、醤油・みりん各大さじ1.5、砂糖大さじ1", "半月切りの蓮根と一口大の鶏もも肉をフライパンで焼く。|両面こんがり焼けたら余分な脂を拭く。|合わせた黒酢ダレを絡めてツヤよく仕上げる。", "酸味が飛んでまろやか！お弁当に入れても好評です。", 0],
+        ["タラとじゃがいものガリバタ蒸し焼き", "生タラ2切れ、じゃがいも2個、バター15g、醤油大さじ1、にんにくチューブ2cm、パセリ", "薄切りじゃがいもをフライパンに敷き塩こしょうしたタラを乗せる。|水大さじ2を入れ蓋をして中火で7分蒸し焼きに。|バター・にんにく・醤油を回しかけパセリを振る。", "じゃがいもがタラの旨味を吸ってほくほくに！", 0],
+        ["ブロッコリーとエビのふんわり卵マヨ炒め", "むきエビ150g、ブロッコリー1/2株、卵2個、マヨネーズ大さじ1.5、鶏ガラスープの素小さじ1", "小房に分けたブロッコリーをレンジで2分加熱する。|フライパンでエビと卵を半熟に炒めブロッコリーを加える。|マヨネーズと鶏ガラでサッと炒め合わせる。", "彩り鮮やかでボリュームもありお弁当にも映えます。", 0],
+        ["鶏むね肉の治部煮（じぶに）風わさび添え", "鶏むね肉1枚、しいたけ3枚、長ねぎ1/2本、だし汁200ml、醤油・みりん各大さじ1.5、片栗粉、わさび", "そぎ切り鶏むねに片栗粉をしっかりまぶす。|鍋でだしと調味料・野菜を沸かし鶏肉を1枚ずつ入れる。|自然なとろみがついたら器に盛りわさびを添える。", "片栗粉のおかげで鶏むね肉がつるんと極上の舌触りに！", 0],
+        ["小松菜と油揚げと卵のチャンプルー風炒め", "小松菜1束、油揚げ2枚、卵2個、ツナ缶1缶、醤油大さじ1、和風だしの素小さじ1", "ざく切り小松菜と短冊油揚げ・ツナをごま油で炒める。|だしの素と醤油で味付けし溶き卵を流し入れる。|大きく混ぜて卵がふんわり固まったら完成。", "100円台食材だけで作れるお財布に優しい節約主菜！", 0],
+        ["ブリの塩焼き・大根おろしと柚子ポン酢", "ブリ切り身2切れ、大根5cm、ポン酢大さじ2、柚子胡椒(または柚子皮)少々", "ブリに塩を振り10分置いて水気をしっかり拭く。|グリルまたはフライパン用ホイルで両面香ばしく焼く。|たっぷりの大根おろしと柚子ポン酢を添える。", "脂の乗った冬の寒ブリはシンプルが一番美味しい！", 0],
+        ["水菜と鶏ひき肉のはりはり鍋風小鍋", "鶏ひき肉200g、水菜1/2束、油揚げ1枚、だし汁300ml、醤油・みりん各大さじ1.5、おろし生姜", "だし汁に調味料と生姜を沸かし混ぜた鶏ひき肉を団子にして落とす。|細切り油揚げを加え4分煮てひき肉に火を通す。|食べやすく切った水菜を入れサッと煮たら完成。", "水菜のシャキシャキ食感を楽しむスピード鍋。", 0],
+        ["里芋とイカの味噌バター炒め", "里芋5個、ロールイカ150g、味噌・みりん各大さじ1、バター10g、青ねぎ", "皮をむいて一口大に切った里芋をレンジで3分半加熱する。|フライパンでイカと里芋を炒め溶いた味噌みりんを絡める。|仕上げにバターと青ねぎを加えて香りよく。", "味噌バターのコクで冬にぴったりの濃厚おかず。", 0],
+        ["鶏ささみの磯辺揚げ焼き", "鶏ささみ4本、青のり大さじ1、片栗粉大さじ2、醤油・酒各大さじ1、マヨネーズ小さじ1", "そぎ切りささみに醤油・酒・マヨを揉み込む。|青のりと片栗粉を混ぜた衣をまぶす。|フライパンに少し多めの油を熱し両面カリッと焼く。", "冷めても柔らかく青のりの香りがお弁当にも最高！", 0],
+        ["白菜とツナのミルフィーユ風レンジ蒸し", "白菜4枚、ツナ缶1缶、ピザ用チーズ30g、めんつゆ(3倍)大さじ1.5、黒こしょう", "耐熱皿に白菜とツナ・チーズを交互に重ねて一口大に切る。|めんつゆを回しかけふんわりラップをしてレンジで6分加熱。|仕上げに黒こしょうを振って取り分ける。", "包丁とレンジだけで完成する超ラクチン冬メニュー。", 0],
+        ["エリンギと鶏もも肉のガリバタ醤油ステーキ", "鶏もも肉1枚、エリンギ2本、バター10g、醤油大さじ1、にんにくチップ(またはチューブ)", "鶏もも肉は厚みを均一にし縦割りのエリンギと皮目から焼く。|こんがり焼けたら余分な脂を拭きバターと醤油を絡める。|食べやすく切り分けて盛り付ける。", "シンプルながら食べ応え抜群のステーキ風。", 0],
+        ["【凝った一品】鶏ひき肉と白菜の重ね蒸し・柚子胡椒あん", "白菜1/4玉、鶏ひき肉250g、長ねぎ1/2本、片栗粉大さじ1、だし汁200ml、醤油・みりん各大さじ1、柚子胡椒", "みじんねぎ・ひき肉・片栗粉を練り白菜の葉と交互に重ねる。|食べやすい幅に切り鍋に断面を上にして敷き詰める。|だしと調味料で12分蒸し煮にし仕上げにとろみと柚子胡椒を添える。", "見た目が華やかで冬の食卓の主役にぴったり！", 1],
+        ["【凝った一品】タラとじゃがいものグラタン風チーズ焼き", "生タラ2切れ、じゃがいも2個、玉ねぎ1/2個、牛乳150ml、マヨネーズ大さじ1.5、ピザ用チーズ、パン粉", "薄切りじゃがいもと玉ねぎをレンジで3分加熱し耐熱皿へ。|塩こしょうしたタラを乗せ牛乳とマヨネーズを回しかける。|チーズとパン粉を散らしトースターで10分焼き色をつける。", "ホワイトソース作り不要なのに本格グラタンの味！", 1],
+        ["【凝った一品】鶏つくねと冬野菜の具だくさんおでん風煮込み", "鶏ひき肉200g、大根8cm、卵2個(ゆで卵)、厚揚げ1枚、ちくわ2本、だし汁400ml、醤油・みりん各大さじ2、塩小さじ1/3", "大根は下茹でし鶏ひき肉は生姜と片栗粉を混ぜて団子にする。|鍋にだし・調味料・すべての具材を入れ弱火で20分コトコト煮る。|練りからしを添えて熱々をいただく。", "翌日は味がさらに染みてお弁当のおかずにも！", 1]
+      ],
+      // メイン追加100種（前半55種：肉・魚なしヘルシー主菜／後半45種：通年定番メイン）
+      extra: [
+        // --- 肉・魚を使わない主菜（55種：index 0〜54） ---
+        ["厚揚げの甘辛照り焼きステーキ", "厚揚げ2枚、片栗粉大さじ1、醤油・みりん・酒各大さじ1.5、砂糖小さじ2、青ねぎ", "一口大の厚揚げに片栗粉をまぶしフライパンで全面カリッと焼く。|余分な油を拭き合わせた調味料を回しかける。|照りよく煮絡め青ねぎといりごまを振る。", "お肉なしでも驚くほどジューシーでお弁当の主役に！", 0],
+        ["きのこと大豆のヘルシー麻婆豆腐（肉なし）", "木綿豆腐1丁、しいたけ3枚、えのき1/2袋、蒸し大豆60g、味噌・醤油各大さじ1、鶏ガラ(または中華だし)小さじ1、豆板醤", "みじん切りのきのこと粗く刻んだ大豆をごま油で炒める。|水150mlと調味料・角切り豆腐を入れ4分煮る。|水溶き片栗粉でとろみをつけ青ねぎを散らす。", "きのこの旨味と大豆の食感で満足感たっぷりの麻婆！", 0],
+        ["ふんわりニラ玉の甘酢あんかけ", "卵4個、ニラ1/2束、もやし1/2袋、甘酢あん(水120ml、醤油・酢・砂糖各大さじ1、鶏ガラ小さじ1/2、片栗粉)", "もやしと4cm幅のニラをサッと炒め溶き卵を加えて半熟オムレツ状に焼く。|小鍋で甘酢あんの材料を混ぜながら沸かしとろみをつける。|皿に盛ったニラ玉にとろりとかける。", "お財布に優しく5分で完成する中華の定番！", 0],
+        ["じゃがいもとチーズのカリカリガレット", "じゃがいも3個、ピザ用チーズ50g、片栗粉大さじ1、塩こしょう、パセリ、オリーブオイル", "皮をむいたじゃがいもを千切りにし水にさらさずチーズ・片栗粉・塩こしょうと混ぜる。|フライパンに広げて押し付けながら中火で両面カリッと焼く。|ピザのように切り分けてケチャップ等を添える。", "外カリッ中もちっ！冷めても美味しいのでお弁当にも。", 0],
+        ["車麩（くるまふ）のサクサクカツ風卵とじ", "車麩4枚、卵2個、玉ねぎ1/2個、だし汁150ml、醤油・みりん各大さじ1.5、パン粉・薄力粉", "水戻しして水気を絞った車麩にめんつゆ少々で下味をつけ薄力粉・卵・パン粉で揚げ焼きに。|フライパンで薄切り玉ねぎをだしと調味料で煮て麩カツを乗せる。|溶き卵を回し入れて半熟で蓋をして蒸らす。", "言われなければお肉と間違えるほどジューシーなカツ丼風！", 0],
+        ["キャベツたっぷり！お好み焼き風とんぺい卵焼き", "キャベツ1/4玉、卵3個、天かす大さじ2、紅しょうが、お好みソース、マヨネーズ、青のり", "千切りキャベツと天かすをフライパンでしんなりするまで炒める。|溶き卵を流し入れキャベツを包むように半熟で折り返す。|ソース・マヨ・青のり・かつお節をかける。", "小麦粉いらずで糖質控えめ＆ボリューム満点！", 0],
+        ["なすとピーマンのコク旨甘味噌炒め（なべしぎ風）", "茄子3本、ピーマン3個、味噌・みりん・砂糖各大さじ1.5、ごま油大さじ1.5、いりごま", "乱切り茄子とピーマンをごま油でしんなりするまで炒める。|混ぜた甘味噌ダレを加えて強火でサッと絡める。|仕上げにいりごまをたっぷり振る。", "ご飯が止まらない和風の定番野菜メイン！", 0],
+        ["高野豆腐のじゅわっと含め煮＆卵とじ", "高野豆腐3枚、しいたけ2枚、長ねぎ1/2本、卵2個、だし汁250ml、醤油・みりん・砂糖各大さじ1.5", "戻して一口大に切った高野豆腐としいたけ・ねぎをだしと調味料で6分煮る。|お出汁をたっぷり吸ったら溶き卵を回し入れる。|ふんわり半熟になったら火を止める。", "噛むとお出汁が溢れる優しい節約主菜。", 0],
+        ["木綿豆腐ステーキ・きのこバター醤油ソース", "木綿豆腐1丁、しめじ1/2株、えのき1/2袋、バター10g、醤油大さじ1.5、片栗粉", "水切りした豆腐を4等分し片栗粉をまぶして両面こんがり焼く。|空いたスペースできのこを炒めバターと醤油を加える。|豆腐を皿に盛りきのこソースをたっぷりかける。", "お肉なしでもバター醤油の香りで大満足！", 0],
+        ["野菜たっぷりスパニッシュオムレツ風", "卵4個、じゃがいも1個、玉ねぎ1/2個、ピーマン1個、ミニトマト4個、コンソメ小さじ1、粉チーズ大さじ1", "角切りじゃがいもと玉ねぎをレンジで2分加熱しピーマンと炒める。|コンソメと粉チーズを混ぜた溶き卵に具材を混ぜる。|小さめフライパンに流し入れ蓋をして弱火で両面じっくり焼く。", "切り分けると断面がカラフルでお弁当にも最適！", 0],
+        ["ニラとキムチとチーズのカリモチチヂミ", "ニラ1/2束、白菜キムチ80g、ピザ用チーズ40g、薄力粉大さじ5、片栗粉大さじ2、水80ml、ごま油", "4cm幅のニラ・刻みキムチ・チーズ・粉類・水をボウルで混ぜる。|ごま油大さじ1を熱したフライパンに薄く広げ両面カリッと焼く。|仕上げに鍋肌からごま油を垂らして香ばしくしポン酢を添える。", "フライパンひとつで居酒屋さんの人気メニュー完成！", 0],
+        ["厚揚げとキャベツの回鍋肉（ホイコーロー）風", "厚揚げ2枚、キャベツ1/4玉、ピーマン2個、味噌・醤油・酒・砂糖各大さじ1、豆板醤小さじ1/3", "一口大の厚揚げとざく切りキャベツ・ピーマンを強火で炒める。|混ぜた甘辛味噌ダレを回しかけて手早く絡める。|シャキッとキャベツに濃厚タレが絡んでご飯が進む！", "冷めても美味しいのでお弁当のおかずにも◎。", 0],
+        ["油揚げの納豆＆ねぎチーズ巾着焼き", "油揚げ3枚、納豆2パック、長ねぎ1/3本、ピザ用チーズ30g、醤油少々", "半分に開いた油揚げにタレを混ぜた納豆・刻みねぎ・チーズを詰める。|爪楊枝で口を留めフライパンまたはトースターで両面カリッと焼く。|お好みでからし醤油やポン酢をつけていただく。", "外パリッ中とろっ！包丁ほぼ不要のスピード主菜。", 0],
+        ["茄子とトマトのチーズ焼き（ラザニア風）", "茄子2本、トマト1個、ピザ用チーズ50g、ケチャップ大さじ2、コンソメ小さじ1/2、オリーブオイル", "輪切り茄子をオリーブオイルで両面焼き耐熱皿に並べる。|スライストマト・ケチャップ・コンソメ・チーズを重ねる。|トースターでチーズに焼き色がつくまで7分焼く。", "お肉なしでもチーズのコクで洋食満足度100%！", 0],
+        ["豆腐とひじきのふんわりがんもどき風焼き", "木綿豆腐1丁、乾燥芽ひじき大さじ1、にんじん1/4本、枝豆30g、片栗粉大さじ2、和風だし小さじ1", "水切り豆腐と戻したひじき・細切り人参・枝豆・片栗粉・だしをよく練る。|小判型に丸めて多めの油を熱したフライパンで両面きつね色に焼く。|おろし生姜と醤油またはポン酢でいただく。", "作り置きできてお弁当にも入れやすい和の主菜。", 0],
+        ["キャベツとじゃがいものカレーチーズ蒸し焼き", "キャベツ1/4玉、じゃがいも2個、ピザ用チーズ40g、カレー粉小さじ1.5、コンソメ小さじ1、水50ml", "薄切りじゃがいもとざく切りキャベツをフライパンに重ね水とコンソメ・カレー粉を振る。|蓋をして中火で7分蒸し焼きにし具材を柔らかくする。|チーズを散らして再び蓋をし溶けたら完成。", "スパイシーなカレーととろけるチーズの黄金コンビ！", 0],
+        ["卵とトマトときくらげの中華風炒め（ムースーロー風）", "卵3個、トマト1個、乾燥きくらげ5g、長ねぎ1/3本、オイスターソース大さじ1、鶏ガラ小さじ1/2", "卵をふんわり半熟に炒めて取り出す。|戻したきくらげ・ねぎ・くし切りトマトをごま油で炒め調味料で味付け。|卵を戻してサッと大きく合わせる。", "きくらげのコリコリ食感が楽しい中華定番！", 0],
+        ["高野豆腐の唐揚げ風・甘辛にんにく醤油", "高野豆腐3枚、醤油・酒各大さじ1.5、おろしにんにく・生姜各小さじ1/2、片栗粉大さじ3", "水戻ししてしっかり絞った高野豆腐を一口大にちぎり下味を揉み込む。|片栗粉をたっぷりまぶし多めの油でカリッと揚げ焼きにする。|仕上げに黒こしょうや七味を振る。", "驚くほど鶏の唐揚げそっくりの食感と満足感！", 0],
+        ["大根と厚揚げのこってり味噌おでん風煮", "大根8cm、厚揚げ2枚、ゆで卵2個、こんにゃく1/2枚、だし汁300ml、味噌・みりん各大さじ2、砂糖大さじ1", "半月切り大根はレンジで4分下加熱し他の具材と一緒に鍋へ。|だしと調味料を入れ落し蓋をして中火で12分煮込む。|味噌のコクが染みた具材にからしを添えていただく。", "煮込み時間短縮なのに味がしっかり染み込みます。", 0],
+        ["かぼちゃと大豆のほくほくコロッケ風スコップ焼き", "かぼちゃ1/4個、蒸し大豆60g、玉ねぎ1/4個、マヨネーズ大さじ1.5、塩こしょう、パン粉大さじ3", "レンジで柔らかくしたかぼちゃを潰し炒め玉ねぎ・大豆・マヨ・塩こしょうと混ぜ耐熱皿へ。|上に乾煎りしたパン粉(または油を混ぜたパン粉)を広げる。|トースターで5分こんがり焼き色をつける。", "丸めず揚げないから超簡単！お弁当にはカップ詰めも◎。", 0],
+        ["ピーマンと茄子と厚揚げのピリ辛麻婆風炒め", "厚揚げ1枚、茄子2本、ピーマン2個、味噌・醤油・酒各大さじ1、豆板醤小さじ1/2、水溶き片栗粉", "一口大の厚揚げと乱切り茄子・ピーマンをごま油で炒める。|水100mlと調味料を加え2分煮て具材に馴染ませる。|水溶き片栗粉でとろみをつけてご飯に合う主菜に。", "野菜と大豆タンパク質が同時に摂れるヘルシーおかず。", 0],
+        ["山芋（長芋）と豆腐のふわふわ鉄板焼き風", "長芋150g、絹ごし豆腐100g、卵1個、めんつゆ(3倍)大さじ1、青ねぎ、かつお節、刻みのり", "すりおろした長芋・潰した豆腐・卵・めんつゆをよく混ぜる。|油を熱した小さめフライパンに流し入れ蓋をして弱火で両面ふんわり焼く。|青ねぎ・かつお節・海苔を乗せ醤油を垂らす。", "居酒屋さんの人気鉄板メニューをお家で再現！", 0],
+        ["大豆ミート（または刻み厚揚げ）のタコライス風炒め", "大豆ミート(ミンチタイプ)100g、レタス3枚、トマト1個、ピザ用チーズ30g、ケチャップ大さじ2、ウスター大さじ1、カレー粉小さじ1", "戻した大豆ミートをケチャップ・ウスター・カレー粉で汁気がなくなるまで炒める。|ご飯の上に千切りレタス・タコミート・角切りトマト・チーズを乗せる。|全体を混ぜながら彩りよくいただく。", "お肉ゼロでもスパイシーでカフェランチ気分！", 0],
+        ["じゃがいもとブロッコリーの明太マヨチーズ焼き", "じゃがいも2個、ブロッコリー1/2株、明太子(またはたらこ)1/2腹、マヨネーズ大さじ1.5、ピザ用チーズ", "一口大のじゃがいもと小房ブロッコリーをレンジで3分加熱し耐熱皿へ。|ほぐした明太子とマヨを混ぜて塗りチーズを乗せる。|トースターで焼き色がつくまで7分焼く。", "ホクホクじゃがいもと明太チーズの間違いない美味しさ！", 0],
+        ["小松菜と厚揚げのオイスターガーリック炒め", "厚揚げ2枚、小松菜1束、しめじ1/2株、オイスターソース大さじ1、醤油小さじ1、にんにく", "一口大の厚揚げを焼きざく切り小松菜としめじを加えて強火で炒める。|にんにくとオイスターソース・醤油を絡める。|シャキシャキ小松菜にコク旨ソースが絡みます。", "5分で作れて鉄分・カルシウムもたっぷり！", 0],
+        ["白菜と春雨のうま煮・ふんわり卵とじ", "白菜3枚、緑豆春雨30g、卵2個、水250ml、鶏ガラ小さじ1.5、醤油大さじ1、ごま油", "細切り白菜を水と調味料で3分煮て春雨をそのまま加える。|春雨が柔らかくなったら溶き卵を回し入れる。|仕上げにごま油を垂らして香り高く。", "春雨がスープの旨味を吸って食べ応え抜群！", 0],
+        ["車麩と野菜のすき焼き風煮物", "車麩4枚、長ねぎ1本、焼き豆腐1/2丁、しらたき1/2袋、醤油・みりん・砂糖各大さじ2、水150ml", "水戻しして絞った車麩と他の具材をフライパンに並べる。|水と調味料を加え落し蓋をして8分煮含める。|お好みで溶き卵につけながらいただく。", "お肉なしでも甘辛すき焼き味で大満足の一鍋！", 0],
+        ["茄子の蒲焼き風丼（うなぎ風照り焼き）", "茄子3本、片栗粉大さじ1.5、醤油・みりん・酒各大さじ1.5、砂糖大さじ1、山椒", "皮をむいた茄子をレンジで3分加熱し縦に開いて包丁で格子状に切れ目を入れる。|片栗粉をまぶしフライパンで両面こんがり焼く。|蒲焼きタレを絡めてご飯に乗せ山椒を振る。", "トロッと香ばしく本当に蒲焼きのような贅沢感！", 0],
+        ["卵とカニカマの天津飯風・和風あんかけ", "卵3個、カニカマ4本、長ねぎ1/3本、だし汁150ml、醤油・みりん各大さじ1、水溶き片栗粉", "ほぐしたカニカマと刻みねぎを混ぜた卵を半熟に焼き皿(またはご飯)へ。|小鍋でだしと調味料を沸かし水溶き片栗粉でとろみをつける。|熱々の和風あんをたっぷりかける。", "お出汁香る優しい京風あんかけでほっこり。", 0],
+        ["里芋と厚揚げの甘味噌そぼろ風煮", "里芋5個、厚揚げ1枚、長ねぎ1/3本、だし汁150ml、味噌・みりん各大さじ1、砂糖小さじ2", "一口大の里芋はレンジで3分加熱し厚揚げと一緒に鍋へ。|だしと調味料を入れ落し蓋をして8分煮絡める。|刻みねぎを散らして盛り付ける。", "ねっとり里芋と濃厚味噌が相性抜群。", 0],
+        ["キャベツとコーンのバター醤油オムレツ", "卵3個、キャベツ2枚、コーン缶60g、バター10g、醤油小さじ1.5、塩こしょう", "千切りキャベツとコーンをバターで炒め醤油を垂らす。|溶き卵を流し入れ半熟状にまとめて両面焼く。|ケチャップやマヨを少し添えても美味しい！", "野菜の甘みたっぷりの優しい洋風卵メイン。", 0],
+        ["豆腐とキムチのチゲ風スンドゥブ（肉魚なし）", "絹ごし豆腐1丁、白菜キムチ100g、ニラ1/3束、えのき1/2袋、卵1個、水250ml、味噌大さじ1", "小鍋に水・味噌・キムチ・えのきを入れて沸かす。|豆腐を大きくすくって入れ3分煮たらニラと卵を落とす。|卵が半熟になったら完成。", "発酵食品パワーで体の中からポカポカ温まります。", 0],
+        ["じゃがいもとアスパラのジャーマンポテト風（厚揚げ入り）", "じゃがいも2個、アスパラ4本、厚揚げ1/2枚、にんにく1片、コンソメ小さじ1、黒こしょう", "一口大のじゃがいもをレンジで3分半加熱し細切り厚揚げと炒める。|斜め切りアスパラとにんにく・コンソメを加えて香ばしく焼く。|粗挽き黒こしょうをたっぷり振る。", "お弁当のおかずにもおつまみにもなる定番！", 0],
+        ["ピーマンのチーズ＆おかか詰めトースター焼き", "ピーマン4個、プロセスチーズ40g、かつお節2パック、醤油小さじ1.5、マヨネーズ小さじ2", "縦半分に切って種を取ったピーマンに、チーズ・かつお節・醤油・マヨを混ぜて詰める。|トースターで6〜7分焼き色がつくまで焼く。|ピーマンが甘くジューシーに仕上がります！", "フライパンいらずでお弁当の隙間にもぴったり。", 0],
+        ["切り干し大根と油揚げのハリハリ卵とじ煮", "切り干し大根30g、油揚げ1枚、にんじん1/4本、卵2個、だし汁200ml、醤油・みりん各大さじ1.5", "戻した切り干し大根と短冊油揚げ・細切り人参をだしと調味料で6分煮る。|溶き卵を回し入れてふんわりとじる。|切り干し大根の旨味が染みた優しいおかず。", "常備乾物で作れるお助け節約メイン！", 0],
+        ["蓮根とごぼうの甘辛揚げ焼き・黒酢絡め", "蓮根120g、ごぼう1/2本、片栗粉大さじ2、黒酢(または酢)・醤油・みりん各大さじ1.5、砂糖大さじ1", "乱切りにした蓮根とごぼうに片栗粉をまぶし多めの油でカリッと揚げ焼きに。|余分な油を拭き合わせた黒酢ダレをサッと煮絡める。|いりごまを振って完成。", "噛むほどに根菜の甘みが広がる満足おかず。", 0],
+        ["白菜と厚揚げの豆乳クリーム煮", "白菜3枚、厚揚げ1.5枚、しめじ1/2株、無調整豆乳200ml、コンソメ小さじ1.5、味噌小さじ1", "ざく切り白菜としめじ・一口大の厚揚げを水50mlで4分蒸し煮にする。|豆乳とコンソメ・隠し味の味噌を加え沸騰直前で火を止める。|黒こしょうを振ってクリーミーにいただく。", "牛乳なしでも豆乳と味噌でコク深いシチュー風！", 0],
+        ["トマトと茄子と卵のチリソース炒め", "茄子2本、トマト1個、卵2個、ケチャップ大さじ2、鶏ガラ小さじ1、豆板醤小さじ1/3、砂糖小さじ1", "卵を半熟に炒めて取り出し乱切り茄子をごま油で炒める。|くし切りトマトとチリソース調味料を加えサッと煮立てる。|卵を戻して大きく混ぜたら完成。", "エビなしでも卵と茄子で豪華な中華チリに！", 0],
+        ["さつまいもと蓮根のデパ地下風甘酢ごま絡め", "さつまいも1/2本、蓮根100g、片栗粉大さじ2、醤油・酢・砂糖各大さじ1.5、黒いりごま", "半月切りのさつまいもと蓮根をレンジで2分加熱し片栗粉をまぶしてカリッと焼く。|甘酢ダレを絡めて仕上げに黒ごまをたっぷり振る。|甘酸っぱくてお弁当の主役にも大活躍！", "冷めてもサクッと美味しい人気デリ風おかず。", 0],
+        ["豆腐のピカタ風・粉チーズ卵焼き", "木綿豆腐1丁、卵2個、粉チーズ大さじ1.5、薄力粉大さじ1.5、塩こしょう、ケチャップ", "しっかり水切りした豆腐を8等分し塩こしょうと薄力粉をまぶす。|粉チーズを混ぜた溶き卵にくぐらせバター(または油)で両面焼く。|ケチャップやオーロラソースを添えていただく。", "ふわふわ黄金色の衣でお弁当にも映えます！", 0],
+        ["もやしとニラと厚揚げのスタミナにんにく炒め", "厚揚げ1.5枚、もやし1袋、ニラ1/2束、オイスターソース大さじ1、醤油小さじ1、にんにく", "短冊切り厚揚げをカリッと焼きもやしとニラを加えて強火で1分炒める。|にんにくとオイスターソース・醤油で手早く味付け。|シャキシャキ食感とボリュームでコスパ最強！", "材料費200円以下で作れる家計の救世主！", 0],
+        ["かぼちゃと蒸し大豆のカレー煮", "かぼちゃ1/6個、蒸し大豆80g、玉ねぎ1/2個、カレー粉小さじ2、コンソメ小さじ1、ケチャップ大さじ1", "一口大のかぼちゃ・薄切り玉ねぎ・大豆を水150mlと調味料で8分煮る。|かぼちゃが柔らかくなったら軽く潰してとろみをつける。|ご飯に添えてもパンに合わせても絶品！", "ほくほく甘いヘルシー和風サブジ。", 0],
+        ["焼き油揚げのたっぷり薬味＆おろしポン酢ステーキ", "油揚げ(厚め・栃尾揚げ等)2枚、大根5cm、長ねぎ1/3本、みょうが1個、かつお節、ポン酢", "油揚げをフライパンまたはトースターで両面カリッと香ばしく焼く。|食べやすく切り大根おろし・刻みねぎ・みょうが・かつお節を山盛りに乗せる。|ポン酢を回しかけてさっぱりいただく。", "暑い日や胃を休めたい夜にぴったりの和食。", 0],
+        ["ほうれん草と卵のふんわりオイスター炒め", "ほうれん草1束、卵3個、しめじ1/2株、オイスターソース大さじ1、ごま油大さじ1", "卵を半熟に炒めて取り出しざく切りほうれん草としめじを炒める。|オイスターソースを絡め卵を戻してサッと合わせる。|シンプルながら卵の甘みとオイスターのコクが絶妙！", "5分でできるあと1品にもメインにもなる一皿。", 0],
+        ["大根もち風・もっちりチーズおやき", "大根8cm、片栗粉大さじ4、ピザ用チーズ30g、青ねぎ、醤油・みりん各大さじ1", "すりおろした大根(汁ごと)に片栗粉・チーズ・ねぎ・塩少々を混ぜる。|ごま油を熱したフライパンに落とし蓋をして両面こんがり焼く。|仕上げに醤油みりんを絡めて香ばしく。", "外カリッ中モチモチのやみつき食感！", 0],
+        ["茄子と油揚げのトロトロ生姜煮びたし", "茄子3本、油揚げ1.5枚、だし汁200ml、醤油・みりん各大さじ1.5、おろし生姜", "乱切り茄子をごま油で焼き油揚げとだし・調味料を加えて4分煮る。|仕上げにおろし生姜をたっぷり溶かす。|冷やしても温かくても美味しい定番和食。", "翌日のお弁当には汁気を切ってどうぞ。", 0],
+        ["じゃがいもと卵のオープンオムレツ（フリッタータ）", "卵3個、じゃがいも1個、玉ねぎ1/4個、ほうれん草2株、牛乳大さじ2、コンソメ小さじ1/2", "薄切りじゃがいもと玉ねぎをレンジで2分半加熱しほうれん草と炒める。|牛乳とコンソメを混ぜた卵液を流し入れ弱火でじっくり焼く。|皿を使って裏返し裏面も焼いて切り分ける。", "見た目も華やかでパンにもご飯にも合います。", 0],
+        ["厚揚げとブロッコリーのごま味噌マヨ炒め", "厚揚げ1.5枚、ブロッコリー1/2株、味噌・マヨネーズ・みりん各大さじ1、すりごま", "小房ブロッコリーをレンジで2分加熱し一口大の厚揚げと炒める。|混ぜた味噌マヨみりんを絡めすりごまを振る。|コクのある味わいで冷めてもお弁当に最適！", "緑と茶色のコントラストで食欲アップ。", 0],
+        ["【凝った一品】丸ごとピーマンと大豆＆きのこの肉なしファルシ", "ピーマン4個、しいたけ3枚、玉ねぎ1/2個、蒸し大豆60g、パン粉大さじ2、ケチャップ・ウスター各大さじ1.5、チーズ", "みじん切りのきのこ・玉ねぎ・大豆を炒めパン粉と調味料でタネを作る。|縦半分に切ったピーマンにタネをぎっしり詰めチーズを乗せる。|トースター(または蓋付きフライパン)で10分じっくり焼く。", "お肉ゼロとは思えないジューシーで豪華な洋風主菜！", 1],
+        ["【凝った一品】豆腐と山芋のふんわり和風ハンバーグ・きのこあん", "木綿豆腐1丁、長芋60g、玉ねぎ1/4個、片栗粉大さじ2、しめじ1/2株、だし汁150ml、醤油・みりん各大さじ1", "水切り豆腐・すりおろし長芋・みじん玉ねぎ・片栗粉をよく練り小判型に焼く。|小鍋できのこ・だし・調味料を煮て水溶き片栗粉でとろみをつける。|焼いた豆腐ハンバーグに熱々あんをたっぷりかける。", "驚くほどふわふわ！優しいお出汁の和風ハンバーグ。", 1],
+        ["【凝った一品】茄子とじゃがいもの重ね焼き（野菜ムサカ風）", "茄子2本、じゃがいも2個、トマト缶1/2缶、大豆ミート(または刻み厚揚げ)80g、コンソメ小さじ1、ピザ用チーズ", "大豆ミートとトマト缶・コンソメを5分煮詰めてミートソース風にする。|輪切りじゃがいも(レンジ加熱済)と焼いた茄子・ソースを耐熱皿に交互に重ねる。|チーズをたっぷり乗せてトースターで10分焼く。", "お肉なしでも食べ応え抜群の本格オーブン風料理！", 1],
+        ["【凝った一品】手作りもちもちニラ饅頭（豆腐＆春雨＆卵餡）", "餃子の皮16枚、ニラ1/2束、木綿豆腐100g、緑豆春雨20g、卵1個(炒り卵)、オイスターソース大さじ1、ごま油", "水切り豆腐・刻みニラ・戻した春雨・炒り卵・調味料をよく練る。|餃子の皮で丸く包みフライパンに並べて焼き色をつける。|水50mlを入れ蓋をして4分蒸し焼きにしごま油でカリッと仕上げる。", "お肉を使わないのにジューシーで何個でも食べられます！", 1],
+        ["【凝った一品】かぼちゃとほうれん草の豆乳ホワイトグラタン", "かぼちゃ1/6個、ほうれん草1/2束、玉ねぎ1/2個、無調整豆乳250ml、バター15g、薄力粉大さじ1.5、コンソメ小さじ1、チーズ", "バターで薄切り玉ねぎとレンジ加熱したかぼちゃを炒め薄力粉を馴染ませる。|豆乳とコンソメを少しずつ加えとろみがついたらほうれん草を混ぜる。|耐熱皿に移しチーズを乗せてトースターで8分焼く。", "彩り豊かでヘルシーなごちそうグラタン！", 1],
+        ["エリンギと春雨のチャプチェ風甘辛炒め（肉なし）", "エリンギ2本、ピーマン2個、にんじん1/3本、緑豆春雨40g、醤油・みりん各大さじ1.5、砂糖小さじ2、ごま油", "細切りにしたエリンギ・ピーマン・人参をごま油で炒める。|水150mlと調味料・春雨をそのまま加えて4分煮絡める。|いりごまをたっぷり振って仕上げる。", "お肉なしでも春雨が旨味を吸って大満足！", 0],
+        ["厚揚げとじゃがいもの甘辛そぼろ風チーズ焼き", "厚揚げ1.5枚、じゃがいも2個、味噌・みりん各大さじ1、ピザ用チーズ40g、青ねぎ", "一口大のじゃがいも(レンジ3分加熱済)と厚揚げを炒め味噌みりんを絡める。|耐熱皿に移しチーズを乗せてトースターで5分焼く。|青ねぎを散らして熱々をいただく。", "ホクホク濃厚でお弁当のおかずにもぴったり！", 0],
+
+        // --- 季節を問わない通年定番メイン（45種：index 55〜99） ---
+        ["鶏むね肉のしっとり油淋鶏（ユーリンチー）", "鶏むね肉1枚、長ねぎ1/2本、片栗粉大さじ3、醤油・酢各大さじ2、砂糖大さじ1.5、ごま油小さじ2", "観音開きにした鶏むねに片栗粉をまぶし多めの油で両面カリッと揚げ焼きに。|みじんねぎと調味料を混ぜた香味ダレを作る。|食べやすく切った鶏肉にタレをたっぷりかける。", "冷めても美味しいので翌日のお弁当にも大人気！", 0],
+        ["サバ水煮缶と大根のコク旨味噌煮", "サバ水煮缶1缶、大根6cm、水100ml、味噌大さじ1.5、みりん・砂糖各大さじ1、おろし生姜", "いちょう切り大根をレンジで3分加熱し鍋にサバ缶(汁ごと)と水・調味料と入れる。|落し蓋をして中火で8分煮込む。|サバの旨味が大根に染みた定番の魚おかず！", "骨まで柔らかく食べやすい時短サバ味噌。", 0],
+        ["鶏もも肉の王道照り焼きチキン", "鶏もも肉1枚、醤油・みりん・酒各大さじ1.5、砂糖小さじ2", "鶏もも肉は余分な脂を取り皮目から中火でこんがり焼く。|裏返して蓋をし3分蒸し焼きにする。|余分な脂を拭き調味料を絡めて照りよく仕上げる。", "お弁当の主役の王道！切り分けて詰めやすいです。", 0],
+        ["鶏ささみの梅しそチーズ挟み焼き", "鶏ささみ4本、大葉4枚、梅干し2個、スライスチーズ2枚、薄力粉", "開いたささみに叩いた梅肉・大葉・チーズを挟み薄力粉をまぶす。|フライパンで両面焼き色をつけ蓋をして2分蒸し焼きに。|さっぱり梅と濃厚チーズが絶妙なバランス！", "冷めても美味しくお弁当の彩りにも最高。", 0],
+        ["ツナとじゃがいものカレー炒め", "ツナ缶1缶、じゃがいも2個、ピーマン2個、カレー粉小さじ1.5、醤油小さじ2", "細切りじゃがいもをレンジで2分半加熱する。|フライパンでじゃがいも・細切りピーマン・ツナを炒める。|カレー粉と醤油で香ばしく仕上げる。", "常備食材だけで5分完成！お弁当にも大活躍。", 0],
+        ["ちくわの磯辺揚げ＆ふんわり卵とじ", "ちくわ4本、卵2個、青のり大さじ1、だし汁150ml、醤油・みりん各大さじ1", "斜め切りちくわに青のりをまぶしてサッと焼きだしと調味料を加える。|沸騰したら溶き卵を回し入れて半熟で火を止める。|お財布に優しい節約＆満足おかず！", "ちくわの旨味でお出汁が美味しくなります。", 0],
+        ["鶏ひき肉の彩り三色そぼろ（丼＆おかず）", "鶏ひき肉200g、卵2個、ほうれん草(またはいんげん)適量、醤油・みりん・砂糖各大さじ1.5", "フライパンで鶏ひき肉と調味料を混ぜながら炒り煮にする。|別で甘めの炒り卵と茹でた青菜を用意する。|器に彩りよく盛り付ける。", "翌日のお弁当はそのまま三色そぼろ弁当に！", 0],
+        ["塩サバのフライパン香ばし焼き・レモン添え", "塩サバ切り身2切れ、大根5cm、レモン(またはポン酢)、クッキングシート", "フライパンに魚焼き用ホイルを敷き塩サバを皮目から中火で5分焼く。|裏返して4分焼きパリッと仕上げる。|大根おろしを添えてシンプルにいただく。", "グリル洗い不要で片付けラクラク！", 0],
+        ["鶏むね肉のやわらかチキンチャップ", "鶏むね肉1枚、玉ねぎ1/2個、ケチャップ大さじ2.5、ウスターソース大さじ1、砂糖小さじ1、片栗粉", "そぎ切り鶏むねに片栗粉をまぶし薄切り玉ねぎと炒める。|ケチャップ・ウスター・砂糖を加えて煮絡める。|甘酸っぱい洋食屋さんの味！", "冷めても柔らかいのでお弁当にもぴったり。", 0],
+        ["エビとブロッコリーのマヨネーズ炒め（エビマヨ風）", "むきエビ150g、ブロッコリー1/2株、マヨネーズ大さじ2、ケチャップ小さじ2、練乳(または砂糖)小さじ1", "小房ブロッコリーをレンジで2分加熱し片栗粉をまぶしたエビを焼く。|火を止めて混ぜた特製マヨソースとブロッコリーを絡める。|ぷりぷりエビに濃厚ソースが絡んで贅沢気分！", "お弁当に入れるとテンションが上がる人気おかず。", 0],
+        ["鶏もも肉のガリバタ醤油チキンソテー", "鶏もも肉1枚、にんにく1片、バター10g、醤油大さじ1.5、黒こしょう", "一口大の鶏もも肉と薄切りにんにくを皮目からこんがり焼く。|余分な脂を拭きバターと醤油を回しかけて絡める。|黒こしょうをたっぷり振って仕上げる。", "間違いない王道のスタミナおかず！", 0],
+        ["サバ缶とキャベツのトマトチーズ蒸し", "サバ水煮缶1缶、キャベツ3枚、トマト缶1/2缶、コンソメ小さじ1、ピザ用チーズ40g", "フライパンにざく切りキャベツ・サバ缶・トマト缶・コンソメを入れ蓋をして6分煮る。|チーズを乗せて溶けるまで1分蒸らす。|魚臭さが消えて洋風シチューのように食べやすい！", "パンにもご飯にも合う栄養満点メニュー。", 0],
+        ["鶏ささみのスティックのり塩唐揚げ", "鶏ささみ4本、青のり大さじ1、鶏ガラ小さじ1、酒大さじ1、片栗粉大さじ3", "縦半分に切ったささみに酒と鶏ガラを揉み込む。|青のりと片栗粉をまぶし少なめの油でカリッと揚げ焼きに。|スナック感覚でパクパク食べられます！", "細長くてお弁当箱に詰めやすい定番おかず。", 0],
+        ["生鮭のちゃんちゃん味噌バター焼き", "生鮭2切れ、キャベツ2枚、玉ねぎ1/4個、味噌・みりん各大さじ1、バター10g", "フライパンに野菜を敷き塩こしょうした鮭を乗せ味噌みりんと水大さじ2を回しかける。|蓋をして中火で8分蒸し焼きにし仕上げにバターを落とす。|味噌バターの香りでご飯が進みます。", "フライパンひとつで作れる手軽な北海道郷土料理風。", 0],
+        ["鶏ひき肉と豆腐のふわふわ和風ハンバーグ", "鶏ひき肉200g、木綿豆腐150g、玉ねぎ1/4個、片栗粉大さじ1.5、醤油・みりん各大さじ1.5", "水切り豆腐・ひき肉・みじん玉ねぎ・片栗粉をよく練り小判型に成形。|フライパンで両面焼き色をつけ蓋をして4分蒸し焼きに。|醤油とみりんを絡めて照り焼きハンバーグに。", "豆腐入りでヘルシー＆翌日のお弁当でもふわふわ！", 0],
+        ["イカとピーマンのオイスターソース炒め", "ロールイカ150g、ピーマン3個、長ねぎ1/3本、オイスターソース大さじ1、酒大さじ1、ごま油", "食べやすく切ったイカと細切りピーマン・ねぎをごま油で強火炒め。|オイスターソースと酒を絡めてサッと仕上げる。|プリプリのイカに中華ダレが絡んで絶品！", "10分以内で完成するスピード中華。", 0],
+        ["鶏むね肉のピカタ・オーロラソース添え", "鶏むね肉1枚、卵2個、粉チーズ大さじ1、薄力粉大さじ1.5、ケチャップ・マヨネーズ各大さじ1", "そぎ切り鶏むねに塩こしょうと薄力粉をまぶす。|粉チーズを混ぜた溶き卵にくぐらせ弱めの中火で両面ふんわり焼く。|ケチャップとマヨを混ぜたソースを添える。", "卵コーティングで鶏むね肉が驚くほどしっとり！", 0],
+        ["サバ缶と卵のふんわりニラ玉炒め", "サバ水煮缶1缶、卵3個、ニラ1/2束、鶏ガラ小さじ1、ごま油大さじ1", "ほぐしたサバ缶(汁少し)とニラをごま油でサッと炒める。|鶏ガラで味を調え溶き卵を流し入れて半熟でまとめる。|サバの旨味が卵に染み込んだ栄養満点おかず！", "包丁ほぼ不要の5分スピード主菜。", 0],
+        ["鶏もも肉の塩レモンねぎダレ焼き", "鶏もも肉1枚、長ねぎ1/2本、レモン汁大さじ1、鶏ガラ小さじ1、ごま油大さじ1、黒こしょう", "一口大の鶏もも肉を皮目からパリッと焼く。|みじんねぎ・レモン汁・鶏ガラ・ごま油を混ぜた塩ダレを絡める。|さっぱり爽やかで何個でも食べられます！", "冷めても美味しいのでお弁当にも最適。", 0],
+        ["タラのフライパンムニエル・焦がしバター醤油", "生タラ2切れ、薄力粉大さじ1.5、バター15g、醤油大さじ1、レモン汁少々", "タラに塩こしょうと薄力粉をまぶし油で両面こんがり焼く。|皿に盛り同じフライパンでバターを焦がし醤油とレモンを加えてソースに。|熱々ソースをタラにかける。", "フレンチ風の香ばしいソースで魚がごちそうに！", 0],
+        ["鶏ひき肉とキャベツのメンチカツ風スコップ焼き", "鶏ひき肉200g、キャベツ3枚、玉ねぎ1/4個、パン粉大さじ4、マヨネーズ大さじ1、ウスターソース", "炒めた鶏ひき肉・みじんキャベツ・玉ねぎにソースで味付けし耐熱皿へ。|上にマヨネーズと乾煎りパン粉を広げてトースターで6分焼く。|揚げずにサクサク美味しいメンチカツ風！", "油で揚げないので後片付けもカロリーもオフ！", 0],
+        ["ツナとほうれん草の和風オムレツ", "卵3個、ツナ缶1缶、ほうれん草1/2束、めんつゆ(3倍)大さじ1、バター10g", "3cm幅のほうれん草とツナをバターでサッと炒めめんつゆで味付け。|溶き卵を流し入れ半熟状にまとめて両面焼く。|切り分けてお好みでマヨや醤油を少し添える。", "お弁当の隙間おかずにも主菜にもなる万能卵料理。", 0],
+        ["鶏むね肉の甘辛ごまスティック（名古屋風）", "鶏むね肉1枚、片栗粉大さじ2、醤油・みりん各大さじ1.5、砂糖大さじ1、白いりごま大さじ1.5、黒こしょう", "スティック状に切った鶏むねに片栗粉をまぶしカリッと揚げ焼きに。|甘辛タレを絡めて白ごまと粗挽き黒こしょうをたっぷり振る。|お箸が止まらない甘辛スパイシー味！", "冷めても美味しいのでお弁当に大好評。", 0],
+        ["鮭とじゃがいものマヨチーズホイル焼き", "生鮭2切れ、じゃがいも1個、玉ねぎ1/4個、マヨネーズ大さじ1.5、ピザ用チーズ30g", "薄切りじゃがいも(レンジ2分加熱済)と玉ねぎをホイルに敷き鮭を乗せる。|塩こしょう・マヨ・チーズを乗せて包みフライパンで8分蒸し焼きに。|とろけるチーズと鮭が相性抜群！", "洗い物いらずで忙しい平日の夜に大助かり。", 0],
+        ["鶏ささみとちくわの甘辛磯辺照り焼き", "鶏ささみ3本、ちくわ3本、醤油・みりん各大さじ1.5、砂糖小さじ1、青のり小さじ1.5", "そぎ切りささみ(片栗粉まぶし)と斜め切りちくわをフライパンで焼く。|甘辛タレを絡めて仕上げに青のりをたっぷり振る。|ちくわのかさ増しでボリューム満点＆節約！", "お弁当の隙間埋めにも主菜にも大活躍。", 0],
+        ["エビと卵のふんわりチリソース炒め", "むきエビ150g、卵2個、長ねぎ1/3本、ケチャップ大さじ2、鶏ガラ小さじ1、豆板醤小さじ1/3", "卵を半熟スクランブルにして取り出し片栗粉をまぶしたエビとねぎを炒める。|ケチャップ・鶏ガラ・豆板醤・水50mlで煮立て卵を戻して合わせる。|卵入りで辛さがマイルドになり食べやすい！", "赤と黄色の華やかな本格中華おかず。", 0],
+        ["鶏もも肉のトマト缶無水煮込み風（チキンのトマト煮）", "鶏もも肉1枚、玉ねぎ1/2個、しめじ1/2株、カットトマト缶1/2缶、コンソメ小さじ1.5、にんにく", "一口大の鶏もも肉を焼き薄切り玉ねぎとしめじを炒める。|トマト缶とコンソメ・にんにくを入れ蓋をして10分煮込む。|塩こしょうで味を調え粉チーズを振る。", "パンにもご飯にもパスタにも合う洋風定番！", 0],
+        ["サバ缶のカレーピラフ風炒めご飯（ワンパン主食メイン）", "ご飯2膳分、サバ水煮缶1缶、玉ねぎ1/4個、ピーマン1個、カレー粉小さじ1.5、コンソメ小さじ1、バター10g", "みじん玉ねぎ・ピーマンとほぐしたサバ缶をバターで炒める。|ご飯とカレー粉・コンソメを加えパラッと炒め合わせる。|1皿で完結する休日のランチや夜ご飯に！", "サバの旨味とカレーの香りで魚臭さゼロ！", 0],
+        ["鶏むね肉と長ねぎの南蛮漬け風・焼き浸し", "鶏むね肉1枚、長ねぎ1本、めんつゆ(3倍)大さじ2.5、酢大さじ1.5、水大さじ3、おろし生姜", "そぎ切り鶏むね(片栗粉まぶし)とぶつ切りねぎをこんがり焼く。|保存容器に混ぜた南蛮めんつゆに熱いうちに浸す。|味が染みてしっとり柔らか！", "作り置きできて翌日のお弁当にもそのまま詰められます。", 0],
+        ["はんぺんとエビ（またはツナ）のふんわり焼き団子", "はんぺん1枚、むきエビ100g(またはツナ1缶)、長ねぎ1/3本、片栗粉大さじ1、マヨネーズ小さじ2", "ポリ袋ではんぺんを潰し刻んだエビ・ねぎ・片栗粉・マヨをよく揉み混ぜる。|小判型に丸めてフライパンで両面きつね色に焼く。|ポン酢やからし醤油でふわふわ食感を楽しむ！", "はんぺん効果で驚くほど軽くてふわふわ！", 0],
+        ["鶏もも肉とじゃがいもの甘辛煮っころがし（肉じゃが風）", "鶏もも肉1枚、じゃがいも2個、玉ねぎ1/2個、にんじん1/3本、水200ml、醤油・みりん・砂糖各大さじ2", "一口大の鶏肉と野菜を鍋で炒め水と調味料を入れる。|落し蓋をして中火で12分煮てじゃがいもに味を染み込ませる。|牛肉・豚肉なしでも鶏の旨味で絶品肉じゃが風！", "汁気を切ればお弁当のおかずにもぴったり。", 0],
+        ["鮭の南蛮漬け・玉ねぎと人参たっぷり", "生鮭2切れ、玉ねぎ1/2個、にんじん1/3本、酢・だし汁各大さじ3、醤油大さじ1.5、砂糖大さじ1", "一口大に切った鮭に薄力粉をまぶしフライパンで焼く。|スライス野菜と合わせた南蛮酢に熱いうちに漬け込む。|さっぱり酸味で食欲が進む作り置き魚料理。", "冷やしても美味しくお弁当にも重宝します。", 0],
+        ["鶏ささみのチーズパン粉焼き（ミラノ風カツレツ）", "鶏ささみ4本、パン粉大さじ4、粉チーズ大さじ1.5、マヨネーズ大さじ1.5、ケチャップ", "開いて薄く伸ばしたささみにマヨネーズを塗り、粉チーズを混ぜたパン粉を押し付ける。|オリーブオイルを熱したフライパンで両面カリッと焼く。|ケチャップやレモンを添えていただく。", "揚げずにサクサク本格イタリアン風！", 0],
+        ["厚揚げと鶏ひき肉のそぼろ味噌チャンプルー", "厚揚げ1.5枚、鶏ひき肉120g、卵2個、もやし1/2袋、味噌・醤油各大さじ1", "一口大の厚揚げとひき肉・もやしを炒め味噌醤油で味付け。|溶き卵を流し入れて大きく混ぜ半熟で仕上げる。|ボリューム満点でコスパ抜群の節約主菜！", "ご飯にのせて丼にしても最高です。", 0],
+        ["タラとシーフードミックスのアクアパッツァ風", "生タラ2切れ、冷凍シーフードミックス100g、ミニトマト6個、にんにく1片、酒(または白ワイン)大さじ3、オリーブオイル", "オリーブオイルでにんにくとタラを焼きシーフード・トマト・酒を入れる。|蓋をして6分蒸し煮にし塩こしょうで味を調える。|フライパンごと食卓に出せる華やかな魚料理！", "魚介のスープが絶品でパンを浸しても美味しいです。", 0],
+        ["鶏むね肉のバンバンジー風・温野菜サラダメイン", "鶏むね肉1枚、もやし1袋、きゅうり1本、すりごま・マヨネーズ・醤油・酢各大さじ1、砂糖小さじ1", "鶏むね肉ともやしを耐熱皿に入れ酒を振りレンジで5分加熱して冷ます。|割いた鶏肉・もやし・千切りきゅうりを盛り濃厚ごまダレをかける。|火を使わずヘルシー＆お腹いっぱい！", "夏でも冬でも嬉しい定番ヘルシーメイン。", 0],
+        ["サバ缶とじゃがいものチーズグラタン風", "サバ水煮缶1缶、じゃがいも2個、玉ねぎ1/4個、マヨネーズ大さじ1.5、ピザ用チーズ40g、黒こしょう", "薄切りじゃがいもと玉ねぎをレンジで3分加熱し耐熱皿に敷く。|ほぐしたサバ缶を乗せマヨネーズとチーズをかけてトースターで7分焼く。|サバの塩気とチーズが驚くほどマッチ！", "ホワイトソース不要の10分グラタン。", 0],
+        ["鶏もも肉のタンドリーチキン風・フライパン焼き", "鶏もも肉1枚、カレー粉小さじ1.5、ケチャップ大さじ1.5、マヨネーズ大さじ1、にんにくチューブ2cm", "一口大の鶏もも肉に調味料を揉み込み10分置く。|フライパンに油をひかず皮目から焼き蓋をして4分蒸し焼きに。|マヨネーズ効果でお肉が柔らかくスパイシーに！", "冷めても柔らかくお弁当の主役に大活躍。", 0],
+        ["イカと大根のほっこり照り煮", "ロールイカ150g、大根6cm、だし汁200ml、醤油・みりん各大さじ1.5、砂糖大さじ1", "いちょう切り大根をレンジで3分加熱しだしと調味料で5分煮る。|輪切りイカを加え2分サッと煮て火を通す(煮すぎ注意)。|イカの旨味が染みた柔らかい大根が絶品！", "イカを最後に入れることで固くならずプリプリに。", 0],
+        ["鶏ひき肉と卵の親子丼風・フライパンとじ", "鶏ひき肉180g、卵3個、玉ねぎ1/2個、だし汁150ml、醤油・みりん各大さじ1.5、砂糖小さじ1", "薄切り玉ねぎと鶏ひき肉をだしと調味料で4分煮る。|溶き卵を2回に分けて回し入れ半熟トロトロに仕上げる。|鶏もも肉より時短＆お財布に優しい親子丼風！", "忙しい日の夜ご飯に10分で完成します。", 0],
+        ["【凝った一品】鶏むね肉とほうれん草のチーズロールチキン", "鶏むね肉1枚、ほうれん草2株、スライスチーズ2枚、コンソメ小さじ1、白ワイン(または酒)大さじ2", "観音開きにして麺棒で薄く伸ばした鶏むねに茹でたほうれん草とチーズを乗せ手前から巻く。|ラップでキャンディ状にきつく包みレンジで4分加熱後、フライパンで表面に焼き色をつける。|輪切りにすると渦巻き断面が綺麗！", "お弁当に入れると一気に豪華に見えるごちそう主菜。", 1],
+        ["【凝った一品】エビと豆腐のふわふわ中華風あんかけ団子", "むきエビ150g、木綿豆腐150g、長ねぎ1/3本、片栗粉大さじ2、だし汁200ml、醤油・みりん各大さじ1、生姜", "叩いたエビ・水切り豆腐・みじんねぎ・片栗粉をよく練って丸める。|フライパンで両面焼き色をつけだし・調味料・生姜を入れ4分煮る。|水溶き片栗粉でとろみをつけてツヤよく仕上げる。", "エビのプリプリ感と豆腐のふわふわ感が贅沢！", 1],
+        ["【凝った一品】サバ缶とトマトのスパイスカレー（本格キーマ風）", "サバ水煮缶1缶、玉ねぎ1/2個、トマト1個、おろしにんにく・生姜各小さじ1、カレー粉大さじ1、ケチャップ・ウスター各大さじ1", "みじん玉ねぎを飴色近くまで炒めにんにく・生姜・刻みトマトを加える。|サバ缶(汁ごと)とカレー粉・調味料を入れ10分煮詰める。|半熟ゆで卵を添えて本格カフェカレー風に！", "お肉なしでもサバのコクで専門店顔負けの味わい。", 1],
+        ["【凝った一品】鶏ささみと大葉のチーズミルフィーユカツ", "鶏ささみ4本、スライスチーズ2枚、大葉4枚、薄力粉、卵1個、パン粉", "薄く伸ばしたささみ2枚でチーズと大葉を挟み2組作る。|薄力粉・溶き卵・パン粉の順に衣をつけ多めの油で両面きつね色に揚げ焼きに。|食べやすく切り分けて中からチーズをとろ〜り！", "サクサク衣ととろけるチーズがたまらないごちそう！", 1],
+        ["【凝った一品】鮭とじゃがいもの北欧風クリームシチュー", "生鮭2切れ、じゃがいも2個、玉ねぎ1/2個、にんじん1/3本、牛乳250ml、バター15g、薄力粉大さじ1.5、コンソメ小さじ1.5", "一口大の鮭をバターで焼き一旦取り出し野菜を炒める。|薄力粉を振り入れて馴染ませ水100mlとコンソメで8分煮る。|牛乳と鮭を戻し入れ弱火で4分とろみがつくまで煮込む。", "サーモンの旨味が溶け込んだほっこりシチュー！", 1]
+      ]
+    };
+
+    // サブおかず・汁物（牛肉・豚肉一切なし／各季節25種 × 4 = 100種）
+    const RAW_SUB_DISHES = {
+      spring: [
+        ["春キャベツとわかめのナムル", "春キャベツ3枚、乾燥わかめ大さじ1、ごま油小さじ2、鶏ガラ小さじ1/2、いりごま", "ちぎったキャベツをレンジで1分半加熱し水気を絞る。|戻したわかめと混ぜる。|ごま油・鶏ガラ・いりごまで和える。", "汁気が出にくくお弁当の緑おかずに便利！", 0],
+        ["新玉ねぎとツナのさっぱりポン酢サラダ", "新玉ねぎ1/2個、ツナ缶1/2缶、ポン酢大さじ1.5、かつお節1パック", "新玉ねぎを薄切りにして5分空気にさらす(辛味抜き)。|油を切ったツナとポン酢で和える。|盛り付けてかつお節をたっぷり乗せる。", "火を使わず2分で完成する春の定番副菜。", 0],
+        ["アスパラの半熟卵のせごまドレ和え", "アスパラ4本、温泉卵1個、市販ごまドレッシング大さじ1.5", "アスパラを斜め切りにしレンジで1分半加熱する。|器に盛りごまドレッシングをかける。|温泉卵を乗せて崩しながらいただく。", "見た目も華やかでメインを引き立てます。", 0],
+        ["菜の花と油揚げのさっと煮びたし", "菜の花1/2束、油揚げ1枚、だし汁150ml、醤油・みりん各大さじ1", "小鍋にだしと調味料・短冊油揚げを入れて沸かす。|食べやすく切った菜の花を加え1分半サッと煮る。|器に盛り煮汁を少し張る。", "ほろ苦い菜の花と甘い油揚げが好相性。", 0],
+        ["スナップエンドウと卵のふんわりマヨサラダ", "スナップエンドウ8本、ゆで卵1個、マヨネーズ大さじ1、塩こしょう", "筋を取ったスナップエンドウを1分半茹でて斜め半分に。|粗く刻んだゆで卵とマヨネーズ・塩こしょうで和える。|彩りよく器に盛る。", "そのままお弁当のカップに入れられます！", 0],
+        ["新じゃがいもの青海苔バター醤油", "新じゃがいも小4個、バター10g、醤油小さじ1.5、青のり小さじ1", "洗った新じゃがを一口大に切りレンジで3分半加熱する。|熱いうちにバターと醤油を絡める。|仕上げに青のりを振って混ぜる。", "お弁当の隙間埋めおかずとしても大人気！", 0],
+        ["あさりと春キャベツのシンプル味噌汁", "あさり150g、春キャベツ2枚、だし汁300ml、味噌大さじ1.5", "鍋にだし汁と砂抜きあさりを入れ口が開くまで煮る。|ざく切り春キャベツを加え1分煮る。|火を止めて味噌を溶き入れる。", "あさりの旨味が溶け出した極上の春味噌汁。", 0],
+        ["たけのことわかめの若竹汁", "ゆでたけのこ60g、乾燥わかめ大さじ1、だし汁300ml、醤油小さじ2、塩少々", "たけのこを薄切りにしだし汁と調味料で3分煮る。|戻したわかめを加えひと煮立ちさせる。|お好みで木の芽や三つ葉を添える。", "春らしさ満点のさっぱりお吸い物。", 0],
+        ["きゅうりと鶏ささみの梅和え", "きゅうり1本、鶏ささみ1本、梅干し1個、醤油小さじ1、ごま油小さじ1", "ささみはレンジで1分半加熱し割く。|叩ききゅうりと刻んだ梅肉・調味料で和える。|冷やしても美味しいさっぱり副菜。", "お弁当の箸休めにも傷みにくくて安心。", 0],
+        ["新玉ねぎ丸ごとレンジコンソメスープ", "新玉ねぎ小2個、水300ml、コンソメ小さじ1.5、バター5g、黒こしょう", "皮をむいた新玉ねぎに十字の切り込みを入れる。|耐熱ボウルに水・コンソメと入れラップしてレンジで6分。|仕上げにバターと黒こしょうを落とす。", "とろとろに甘い新玉ねぎを丸ごと味わえます。", 0],
+        ["春人参のしりしり風ツナ卵炒め", "にんじん1/2本、ツナ缶1/2缶、卵1個、醤油小さじ1、ごま油小さじ1", "細切りにんじんをごま油でしんなりするまで炒める。|ツナと醤油を加え溶き卵を流し入れて炒りつける。|彩り綺麗なオレンジ色の副菜に。", "お弁当の彩りアップに欠かせない万能常備菜！", 0],
+        ["豆腐のしらす＆大葉のせ冷奴", "絹ごし豆腐1丁、しらす大さじ2、大葉3枚、ポン酢または醤油", "豆腐を半分に切り水気を切る。|千切り大葉としらすをたっぷり乗せる。|食卓で醤油かポン酢をかけていただく。", "あと1品欲しい時の1分スピード副菜。", 0],
+        ["さやえんどうと厚揚げの甘辛炒め", "さやえんどう10枚、厚揚げ1/2枚、めんつゆ(3倍)大さじ1、いりごま", "筋を取ったさやえんどうと一口大の厚揚げを炒める。|めんつゆを絡めてサッと焼きいりごまを振る。|香ばしく食べ応えのある副菜。", "冷めても美味しいのでお弁当にも◎。", 0],
+        ["セロリとイカのレモン塩マリネ", "セロリ1/2本、ロールイカ60g、レモン汁小さじ2、オリーブオイル小さじ2、塩こしょう", "薄切りセロリとサッと茹でたイカをボウルに入れる。|レモン汁・オリーブオイル・塩こしょうで和える。|爽やかな香りで口直しにぴったり。", "揚げ物や照り焼きメインの日の副菜に最適。", 0],
+        ["春キャベツと卵のふんわり中華スープ", "春キャベツ2枚、卵1個、水350ml、鶏ガラスープの素小さじ1.5、醤油少々", "細切りキャベツを水と鶏ガラで2分煮る。|沸騰したところに溶き卵を細く流し入れる。|ふんわり浮いたら火を止める。", "どんな主菜にも合う優しい中華スープ。", 0],
+        ["ブロッコリーの塩昆布ごま和え", "ブロッコリー1/2株、塩昆布大さじ1、ごま油小さじ1.5、いりごま", "小房に分けたブロッコリーをレンジで2分加熱する。|温かいうちに塩昆布とごま油・いりごまで和える。|味付け失敗なしの鉄板副菜！", "水気が出ないのでお弁当の緑に重宝します。", 0],
+        ["長芋の短冊・梅おかか和え", "長芋8cm、梅干し1個、かつお節1パック、醤油小さじ1", "皮をむいた長芋を拍子木切りにする。|叩いた梅肉・かつお節・醤油でサッと和える。|シャキシャキ食感が楽しい1品。", "火を使わず3分で完成！", 0],
+        ["もやしとニラとちくわのナムル", "もやし1/2袋、ニラ1/3束、ちくわ1本、鶏ガラ小さじ1/2、ごま油小さじ1.5", "もやしと4cm幅のニラをレンジで2分加熱し水気を絞る。|輪切りちくわと調味料を加えて和える。|お財布に優しい節約副菜！", "ちくわ入りで満足感アップ。", 0],
+        ["トマトとチーズの和風カプレーゼ", "トマト1個、チーズ適量、大葉2枚、オリーブオイル小さじ2、醤油数滴", "トマトとチーズを交互に並べる。|ちぎった大葉を散らしオイルと醤油を垂らす。|華やかでワインやビールにも合います。", "切って並べるだけの簡単おしゃれ副菜。", 0],
+        ["大根と油揚げのほっこり味噌汁", "大根4cm、油揚げ1/2枚、だし汁300ml、味噌大さじ1.5", "千切り大根と短冊油揚げをだし汁で3分煮る。|火を止めて味噌を溶き入れる。|基本のほっとするお味噌汁。", "どんな和食メインにも寄り添います。", 0],
+        ["ピーマンの丸ごとレンジ煮びたし", "ピーマン4個、めんつゆ(3倍)大さじ1.5、水大さじ2、かつお節", "ピーマンに数ヶ所穴を開け耐熱容器へ。|めんつゆと水を入れラップしてレンジで3分半。|かつお節を乗せて完成。", "種ごと食べられて包丁いらずの超時短！", 0],
+        ["えのきとわかめのポン酢おろし和え", "えのき1/2袋、乾燥わかめ小さじ2、大根3cm、ポン酢大さじ1.5", "石づきを落としたえのきをレンジで1分半加熱し水気を切る。|戻したわかめ・大根おろし・ポン酢で和える。|さっぱりヘルシーな副菜。", "こってり系メインの日の口直しに最適。", 0],
+        ["【凝った一品】春キャベツとツナの和風コールスロー・カリカリ油揚げのせ", "春キャベツ3枚、ツナ缶1/2缶、油揚げ1/2枚、マヨネーズ大さじ1、酢小さじ1.5、粒マスタード小さじ1", "千切りキャベツに塩を振り水気をしっかり絞る。|ツナと調味料で和え、トースターでカリッと焼いた油揚げを刻んで乗せる。|食感のコントラストが楽しいデリ風サラダ。", "油揚げを別添えにすればお弁当にも！", 1],
+        ["【凝った一品】新玉ねぎと豆乳のなめらかポタージュ", "新玉ねぎ1個、無調整豆乳150ml、水100ml、コンソメ小さじ1、バター10g、塩こしょう", "薄切り新玉ねぎをバターでじっくり甘みが出るまで炒める。|水とコンソメで5分煮て潰しながら滑らかにする。|豆乳を加え温めて塩こしょうで調える。", "新玉ねぎの自然な甘みが引き立つごちそうスープ。", 1],
+        ["【凝った一品】あさりと菜の花の茶碗蒸し風レンジ蒸し", "卵2個、だし汁250ml、あさり(むき身)40g、菜の花2本、醤油・みりん各小さじ1", "溶き卵に冷ましただし汁と調味料を混ぜて濾す。|器にあさりと下茹でした菜の花を入れ卵液を注ぐ。|ふんわりラップし弱レンジで7〜8分加熱する。", "食卓が一気に料亭風になる優しい副菜。", 1]
+      ],
+      summer: [
+        ["きゅうりとわかめの酢の物（カニカマ入り）", "きゅうり1本、乾燥わかめ大さじ1、カニカマ3本、酢大さじ1.5、砂糖大さじ1、醤油小さじ1", "薄切りきゅうりに塩を振り水気を絞る。|戻したわかめと割いたカニカマを合わせる。|混ぜた三杯酢で和えて冷やす。", "暑い夏に嬉しいさっぱり定番酢の物。", 0],
+        ["冷やしトマトの塩昆布ごま油がけ", "トマト2個、塩昆布大さじ1.5、ごま油小さじ2、いりごま", "トマトをくし切りにして器に盛る。|塩昆布を乗せごま油といりごまをかける。|2分で完成するやみつき副菜！", "トマトの酸味と塩昆布の旨味が相性抜群。", 0],
+        ["オクラと長芋のネバネバめんつゆ和え", "オクラ5本、長芋6cm、めんつゆ(3倍)大さじ1、かつお節", "オクラはレンジで1分加熱し小口切り、長芋は角切り。|めんつゆとかつお節で和える。|夏バテ防止のネバネバ副菜！", "ご飯にかけても冷奴に乗せても美味しいです。", 0],
+        ["焼き茄子の生姜ぽん酢おひたし", "茄子2本、おろし生姜小さじ1、ポン酢大さじ2、かつお節", "茄子に数ヶ所切り目を入れグリルやトースターで8分焼く。|皮をむいて食べやすく裂き冷蔵庫で冷やす。|生姜とポン酢・かつお節をかける。", "香ばしい焼き茄子がひんやり美味しい夏の味。", 0],
+        ["ズッキーニのチーズ焼きチップス風", "ズッキーニ1/2本、ピザ用チーズ30g、オリーブオイル小さじ1、黒こしょう", "ズッキーニを5mm輪切りにしアルミホイルに並べる。|チーズと黒こしょうを乗せトースターで6分焼く。|カリッと香ばしい簡単おつまみ副菜。", "お弁当の隙間おかずにもぴったり！", 0],
+        ["枝豆とコーンのバター醤油ソテー", "むき枝豆50g、コーン缶50g、バター8g、醤油小さじ1", "フライパンにバターを溶かし枝豆とコーンを1分炒める。|醤油を垂らして香ばしく絡める。|スプーンで食べやすい彩り副菜。", "緑と黄色がお弁当箱の彩りを一気に明るくします。", 0],
+        ["もずくときゅうりのさっぱりスープ", "味付けもずく1パック、きゅうり1/2本、水300ml、鶏ガラスープの素小さじ1.5、ごま油数滴", "鍋に水と鶏ガラを沸かしもずくをパックごと入れる。|千切りきゅうりを加えひと煮立ちさせごま油を垂らす。|ツルッと飲めるヘルシースープ。", "意外にも温かいもずくスープは絶品です！", 0],
+        ["ピーマンとツナの無限レンジ和え", "ピーマン4個、ツナ缶1/2缶、鶏ガラスープの素小さじ1/2、ごま油小さじ1、いりごま", "細切りピーマンを耐熱ボウルに入れレンジで2分加熱。|水気を切りツナと調味料で和える。|苦味が和らぎモリモリ食べられる副菜。", "お弁当の常備菜としても鉄板の人気！", 0],
+        ["冬瓜（または大根）と鶏ささみの冷やしあんかけ", "冬瓜150g、鶏ささみ1本、だし汁200ml、醤油・みりん各大さじ1、水溶き片栗粉", "一口大の冬瓜と割いたささみをだしと調味料で6分煮る。|水溶き片栗粉でとろみをつけ粗熱を取って冷やす。|透き通った冬瓜が涼しげな和副菜。", "夏に嬉しいひんやりお出汁のおかず。", 0],
+        ["みょうがと大葉の冷奴・ごま油塩", "絹ごし豆腐1丁、みょうが2個、大葉3枚、ごま油小さじ2、塩少々", "豆腐を器に盛り千切りにしたみょうがと大葉を乗せる。|ごま油と美味しい塩をパラッと振る。|薬味の香りが弾ける大人の冷奴。", "醤油ではなく塩ごま油で食べると新鮮！", 0],
+        ["かぼちゃのレンジ塩バター煮", "かぼちゃ1/8個、バター10g、砂糖小さじ1、塩ふたつまみ、水大さじ2", "一口大のかぼちゃを耐熱皿に並べ水と砂糖・塩を振る。|ふんわりラップしレンジで3分半加熱してバターを絡める。|ホクホク甘じょっぱい副菜。", "冷めても美味しいのでお弁当にそのままイン！", 0],
+        ["トマトと卵のふんわりスープ", "トマト1個、卵1個、水350ml、コンソメ小さじ1.5、塩こしょう", "角切りトマトを水とコンソメで2分煮る。|溶き卵を流し入れふんわり固まったら完成。|トマトの酸味が爽やかなスープ。", "彩りも栄養も満点の5分スープ。", 0],
+        ["ゴーヤとパプリカの甘酢ピクルス風", "ゴーヤ1/3本、パプリカ1/2個、酢大さじ2、砂糖大さじ1、塩少々", "薄切りゴーヤをサッと10秒湯通しして水気を切る。|細切りパプリカと一緒に甘酢に漬ける。|ほろ苦さと甘酸っぱさがクセになる箸休め。", "冷蔵庫で2〜3日日持ちします。", 0],
+        ["オクラの油揚げ巻き焼き", "オクラ6本、油揚げ2枚、醤油・みりん各大さじ1", "開いた油揚げでガクを取ったオクラをクルクル巻く。|フライパンで巻き終わりを下にして焼き醤油みりんを絡める。|断面が星型で可愛い節約副菜！", "お肉なしでもジューシーでお弁当映え抜群！", 0],
+        ["きゅうりとちくわのわさび醤油和え", "きゅうり1本、ちくわ2本、醤油大さじ1、わさび小さじ1/2、いりごま", "乱切りきゅうりと斜め切りちくわをボウルへ。|わさびを溶いた醤油といりごまで和える。|ピリッと爽やかな3分副菜。", "お酒のおつまみにもぴったりです。", 0],
+        ["茄子とピーマンの揚げびたし風レンジ煮", "茄子2本、ピーマン2個、めんつゆ(3倍)大さじ2、水大さじ3、ごま油大さじ1", "乱切り野菜にごま油を絡め耐熱ボウルでレンジ4分加熱。|熱いうちにめんつゆと水を回しかけて馴染ませる。|揚げずにトロトロの煮びたしが完成！", "油少なめでヘルシー＆後片付けも簡単。", 0],
+        ["とうもろこしと枝豆のかき揚げ風おやき", "コーン缶60g、むき枝豆40g、薄力粉大さじ3、水大さじ2.5、塩少々", "材料すべてをボウルでさっくり混ぜる。|スプーンで落とし多めの油を熱したフライパンで両面カリッと焼く。|塩を少し振っていただく。", "おやつ感覚でつまめる楽しい夏副菜！", 0],
+        ["わかめと長ねぎの冷や汁風味噌スープ", "乾燥わかめ大さじ1、長ねぎ1/3本、味噌大さじ1.5、すりごま大さじ1、冷水300ml", "味噌とすりごまを少しの湯で溶き冷水を注ぐ。|戻したわかめと小口切りねぎ・氷を浮かべる。|火を使わず1分でできる夏の味噌汁！", "食欲がない日でもサラッと飲めます。", 0],
+        ["アボカドとトマトの塩昆布和え", "アボカド1個、トマト1個、塩昆布大さじ1、オリーブオイル小さじ1.5", "角切りアボカドとトマトをボウルに入れる。|塩昆布とオリーブオイルで優しく和える。|濃厚アボカドに塩昆布の旨味がベストマッチ！", "切って和えるだけの5分デリ風サラダ。", 0],
+        ["いんげんのごま和え", "さやいんげん1袋、すりごま大さじ1.5、醤油大さじ1、砂糖小さじ1.5", "いんげんをレンジで1分半加熱し3cm幅に切る。|混ぜたごま衣で和える。|基本の和副菜はどんな主菜にも合います。", "お弁当の隙間埋めにも大活躍！", 0],
+        ["もやしとカニカマのさっぱり中華サラダ", "もやし1/2袋、カニカマ3本、酢大さじ1、醤油小さじ2、砂糖小さじ1、ごま油小さじ1", "もやしをレンジで2分加熱し水気をしっかり絞る。|割いたカニカマと中華ドレッシングで和える。|シャキシャキ冷たい定番副菜。", "コスト数十円でたっぷり作れます。", 0],
+        ["ししとう（またはピーマン）の焼きびたし", "ししとう1パック、めんつゆ(3倍)大さじ1.5、水大さじ2、かつお節", "ししとうに穴を開けフライパンで焼き目がつくまで焼く。|熱いうちに薄めためんつゆに浸しかつお節を乗せる。|香ばしさがたまらない夏の小鉢。", "お弁当に1〜2本入れると大人っぽい彩りに。", 0],
+        ["【凝った一品】丸ごとトマトの和風だしジュレおひたし", "トマト2個、だし汁200ml、醤油・みりん各小さじ2、粉ゼラチン3g、大葉", "湯むきしたトマトを温めただし調味料で3分煮て冷やす。|煮汁にゼラチンを溶かし冷蔵庫で冷やし固めてジュレにする。|トマトにジュレと刻み大葉を乗せて涼やかに。", "おもてなしにも使える見た目涼しいごちそう副菜！", 1],
+        ["【凝った一品】枝豆と豆腐のふわふわしんじょ揚げ", "木綿豆腐150g、むき枝豆50g、はんぺん1枚、片栗粉大さじ1.5、塩少々", "水切り豆腐とはんぺんをポリ袋でよく潰し混ぜ枝豆を加える。|丸く成形してフライパンの油で両面きつね色に揚げ焼きに。|おろし生姜と醤油または塩でいただく。", "はんぺん入りで驚くほどふわふわの専門店風！", 1],
+        ["【凝った一品】夏野菜の彩りテリーヌ風寒天寄せ", "オクラ4本、パプリカ赤黄各1/4個、コーン大さじ2、だし汁250ml、粉寒天2g、白だし大さじ1.5", "下茹でした夏野菜を食べやすく切りパウンド型やタッパーに並べる。|鍋でだし・白だし・寒天を1分沸騰させ型に流し入れる。|冷蔵庫で1時間冷やし固めて切り分ける。", "切り口が宝石のように美しい夏のひんやり副菜。", 1]
+      ],
+      autumn: [
+        ["きのこたっぷりバター醤油ソテー", "しめじ・えのき・舞茸合わせて150g、バター10g、醤油小さじ2、黒こしょう", "ほぐしたきのこをバターで焼き色がつくまで炒める。|醤油を回しかけ黒こしょうを振る。|シンプルながらきのこの旨味が凝縮！", "オムレツの具やパスタにもアレンジ可能。", 0],
+        ["さつまいものレモン煮", "さつまいも1/2本、水150ml、砂糖大さじ1.5、レモン汁大さじ1、塩ひとつまみ", "輪切りさつまいもを水にさらし鍋に並べる。|水・砂糖・塩・レモン汁を入れ落し蓋をして8分煮る。|色鮮やかで甘酸っぱい定番副菜。", "お弁当のデザート兼箸休めに大活躍！", 0],
+        ["蓮根と人参のきんぴら", "蓮根100g、にんじん1/3本、醤油・みりん各大さじ1、砂糖小さじ1、ごま油、いりごま", "細切りにした蓮根と人参をごま油で炒める。|調味料を加え汁気がなくなるまで炒めいりごまを振る。|シャキシャキ食感が楽しい常備菜。", "お弁当の隙間おかずの王道！", 0],
+        ["秋茄子の揚げない南蛮漬け", "茄子2本、長ねぎ1/3本、ポン酢大さじ2、砂糖小さじ1.5、ごま油大さじ1", "乱切り茄子をごま油でとろっとするまで焼く。|刻みねぎとポン酢・砂糖を混ぜたタレに浸す。|じゅわっとお出汁が染みた秋茄子が絶品。", "冷めても美味しいのでお弁当にも◎。", 0],
+        ["かぼちゃとクリームチーズのデリ風サラダ", "かぼちゃ1/8個、クリームチーズ(またはプロセスチーズ)30g、マヨネーズ大さじ1、黒こしょう", "一口大のかぼちゃをレンジで3分半加熱し粗く潰す。|角切りチーズとマヨネーズ・黒こしょうで和える。|デパ地下のお惣菜のようなおしゃれ副菜！", "パンに挟んでサンドイッチにしても最高。", 0],
+        ["舞茸と油揚げのほっこり味噌汁", "舞茸1/2パック、油揚げ1/2枚、だし汁300ml、味噌大さじ1.5", "ほぐした舞茸と短冊油揚げをだし汁で3分煮る。|火を止めて味噌を溶き入れる。|舞茸の香りが広がる秋のお味噌汁。", "旨味たっぷりで飽きのこない一杯。", 0],
+        ["柿と春菊（または水菜）の白和え風サラダ", "柿1/2個、春菊1/3束、木綿豆腐100g、すりごま大さじ1、味噌小さじ1、砂糖小さじ1", "水切りした豆腐と調味料をよく混ぜ和え衣を作る。|薄切り柿と食べやすく切った春菊を和える。|秋ならではのフルーティーな和食小鉢！", "一度食べるとハマる甘じょっぱい大人の副菜。", 0],
+        ["里芋ののり塩バターソテー", "里芋4個、バター10g、青のり小さじ1.5、塩少々", "一口大の里芋をレンジで3分半加熱する。|フライパンにバターを溶かし里芋を転がしながら焼く。|仕上げに塩と青のりを絡める。", "ねっとりホクホクでお弁当にもぴったり！", 0],
+        ["小松菜としめじのおひたし", "小松菜1/2束、しめじ1/3株、めんつゆ(3倍)大さじ1.5、水大さじ2、かつお節", "ざく切り小松菜としめじをレンジで2分半加熱し水気を絞る。|めんつゆと水で和えかつお節を乗せる。|あと1品に嬉しいヘルシー小鉢。", "お弁当に入れる時は水気をよく絞ってください。", 0],
+        ["ごぼうとツナのごまマヨサラダ", "ごぼう1/2本、にんじん1/4本、ツナ缶1/2缶、マヨネーズ大さじ1.5、すりごま大さじ1、醤油小さじ1", "ささがきごぼうと細切り人参を2分茹でて水気を切る。|油を切ったツナと調味料で和える。|食物繊維たっぷりの噛みごたえサラダ。", "冷めても美味しいのでお弁当に最適！", 0],
+        ["しいたけのマヨチーズトースター焼き", "しいたけ4枚、マヨネーズ大さじ1、ピザ用チーズ適量、醤油数滴", "軸を取ったしいたけの傘の内側にマヨとチーズを乗せる。|トースターで5〜6分焼き色がつくまで焼く。|仕上げに醤油を1滴ずつ垂らす。", "ジューシーなしいたけの旨味が溢れます。", 0],
+        ["さつまいもと玉ねぎのほっこり味噌汁", "さつまいも1/4本、玉ねぎ1/4個、だし汁300ml、味噌大さじ1.5", "半月切りさつまいもと薄切り玉ねぎをだし汁で5分煮る。|さつまいもが柔らかくなったら味噌を溶き入れる。|甘みのある癒し系お味噌汁。", "辛い主菜や塩気のある主菜と相性抜群。", 0],
+        ["長ねぎのトロトロ焼き浸し", "長ねぎ1.5本、めんつゆ(3倍)大さじ1.5、水大さじ3、おろし生姜", "4cm幅に切った長ねぎをフライパンで焼き目がつくまで転がし焼き。|バットに並べめんつゆ・水・生姜を注いで馴染ませる。|中から甘いねぎ汁がジュワッと溢れます！", "秋の太い長ねぎで作るとごちそうに。", 0],
+        ["ちくわと人参のカレーきんぴら", "ちくわ2本、にんじん1/2本、カレー粉小さじ1/2、醤油小さじ1.5、ごま油", "細切り人参と斜め切りちくわをごま油で炒める。|カレー粉と醤油を絡めて香ばしく仕上げる。|スパイシーな香りでお弁当のアクセントに！", "5分でできる手軽な彩りおかず。", 0],
+        ["えのきと卵のサンラータン風スープ", "えのき1/2袋、卵1個、水350ml、鶏ガラ小さじ1.5、酢大さじ1、醤油小さじ1、ラー油", "水・鶏ガラ・醤油でえのきを2分煮る。|溶き卵を流し入れ火を止めてから酢とラー油を加える。|酸っぱ辛くて体が温まるスープ。", "食欲を刺激する中華風スープ。", 0],
+        ["ブロッコリーとゆで卵の粒マスタード和え", "ブロッコリー1/2株、ゆで卵1個、粒マスタード小さじ2、マヨネーズ大さじ1、塩こしょう", "レンジ加熱したブロッコリーと刻んだゆで卵をボウルへ。|粒マスタードとマヨネーズで和える。|カフェ風の彩り豊かな副菜。", "そのままお弁当カップに詰めてOK！", 0],
+        ["厚揚げの生姜醤油カリカリ焼き", "厚揚げ1枚、おろし生姜小さじ1、醤油小さじ2、青ねぎ", "一口大の厚揚げを油をひかずにフライパンで全面カリッと焼く。|器に盛り生姜と青ねぎを乗せ醤油をかける。|外カリッ中ふわっのシンプル副菜。", "あと1品ボリュームを足したい時に。", 0],
+        ["大根とツナの塩昆布サラダ", "大根5cm、ツナ缶1/2缶、塩昆布大さじ1、ごま油小さじ1.5", "千切り大根に塩を振り5分置いて水気を絞る。|ツナと塩昆布・ごま油で和える。|ポリポリ食感が止まらない無限大根！", "切り置きもできる便利な副菜。", 0],
+        ["きのこと春雨の和風スープ", "しめじ1/3株、緑豆春雨20g、だし汁350ml、醤油大さじ1、塩少々、青ねぎ", "鍋にだし汁と調味料・きのこ・春雨を入れ3分煮る。|春雨が戻ったら青ねぎを散らす。|ツルツル食べ応えのある汁物。", "汁物ながら満足感があります。", 0],
+        ["ピーマンと塩昆布のさっと炒め", "ピーマン4個、塩昆布大さじ1、ごま油小さじ1.5、いりごま", "細切りピーマンをごま油で1分半強火で炒める。|火を止めて塩昆布といりごまを絡める。|ピーマンの甘みが引き立つ3分副菜。", "お弁当の隙間埋めにも重宝します。", 0],
+        ["焼き芋風・さつまいもの塩バター", "さつまいも1/2本、バター8g、塩少々", "輪切りさつまいもを濡らしたキッチンペーパーとラップで包みレンジ4分。|フライパンで両面軽く焼きバターと塩を絡める。|ホクホク甘い幸せの副菜。", "子どもから大人まで大好きな味。", 0],
+        ["ひじきと大豆の五目煮", "乾燥芽ひじき大さじ1.5、蒸し大豆50g、にんじん1/4本、だし汁150ml、醤油・みりん各大さじ1、砂糖小さじ2", "戻したひじき・細切り人参・大豆を鍋で軽く炒める。|だしと調味料を入れ汁気がなくなるまで7分煮る。|栄養満点の常備菜！", "小分け冷凍しておけばお弁当にいつでも使えます。", 0],
+        ["【凝った一品】かぼちゃとクリームチーズの茶巾絞り", "かぼちゃ1/6個、クリームチーズ30g、砂糖小さじ1、塩少々、くるみ(あれば)", "レンジで柔らかくしたかぼちゃを潰し砂糖・塩を混ぜる。|角切りクリームチーズ(と刻みくるみ)を芯にしてラップでキュッと絞る。|見た目も可愛い和スイーツ風デリ副菜。", "お弁当に入れると特別感が出ます！", 1],
+        ["【凝った一品】きのこたっぷりキッシュ風オムレツ", "卵3個、しめじ・舞茸合わせて100g、玉ねぎ1/4個、牛乳大さじ3、ピザ用チーズ30g、コンソメ小さじ1/2", "バターで玉ねぎときのこを炒め粗熱を取る。|溶き卵・牛乳・コンソメ・チーズと混ぜ小さめフライパンへ。|蓋をして弱火でじっくり両面ふんわり焼き上げる。", "切り分けると断面が綺麗でお弁当にも最高！", 1],
+        ["【凝った一品】里芋と鶏ひき肉のそぼろコロッケ風おやき", "里芋5個、鶏ひき肉80g、醤油・砂糖各小さじ2、片栗粉大さじ1.5、パン粉大さじ2", "レンジ加熱して潰した里芋に甘辛く炒めた鶏そぼろと片栗粉を混ぜる。|小判型に丸め乾煎りしたパン粉をまぶしトースターで5分焼く。|揚げずにサクサクねっとりの絶品コロッケ風！", "油で揚げないのでヘルシー＆後片付けも楽です。", 1]
+      ],
+      winter: [
+        ["白菜と塩昆布のやみつき浅漬け風", "白菜3枚、塩昆布大さじ1.5、ごま油小さじ1.5、いりごま", "細切り白菜に塩ひとつまみを振り5分置いて水気を絞る。|塩昆布とごま油・いりごまで和える。|冬の甘い白菜をシャキシャキ味わえます。", "箸休めにぴったりのスピード副菜。", 0],
+        ["ほうれん草のごま和え", "ほうれん草1/2束、すりごま大さじ1.5、醤油大さじ1、砂糖小さじ1.5", "茹でて水気を絞ったほうれん草を3cm幅に切る。|混ぜたごま衣で和える。|栄養満点の定番和副菜。", "お弁当の緑おかずの王道！", 0],
+        ["大根とツナのマヨサラダ", "大根5cm、ツナ缶1/2缶、マヨネーズ大さじ1.5、醤油数滴、黒こしょう", "千切り大根に塩を振り水気をしっかり絞る。|ツナとマヨネーズ・醤油・黒こしょうで和える。|シャキシャキみずみずしい冬のサラダ。", "大根消費に大活躍する人気副菜。", 0],
+        ["ブロッコリーとカニカマのふんわり卵炒め", "ブロッコリー1/2株、カニカマ3本、卵2個、鶏ガラスープの素小さじ1、ごま油", "小房ブロッコリーをレンジで2分加熱する。|ごま油でブロッコリーと割いたカニカマを炒め鶏ガラを振る。|溶き卵を流し入れふんわり仕上げる。", "赤・緑・黄の3色が揃うお弁当最強おかず！", 0],
+        ["長ねぎとわかめのとろとろ味噌汁", "長ねぎ1本、乾燥わかめ大さじ1、だし汁300ml、味噌大さじ1.5", "斜め切り長ねぎをだし汁で4分柔らかく煮る。|戻したわかめを加え味噌を溶き入れる。|冬の甘い長ねぎが主役のお味噌汁。", "シンプルながらほっとする味わい。", 0],
+        ["小松菜と油揚げの煮びたし", "小松菜1/2束、油揚げ1枚、だし汁150ml、醤油・みりん各大さじ1", "小鍋にだしと調味料・短冊油揚げを沸かす。|ざく切り小松菜を入れ2分サッと煮る。|お出汁が染みた油揚げが美味しい定番小鉢。", "カルシウムも鉄分も摂れる優秀副菜。", 0],
+        ["かぶの葉とじゃこのふりかけ風炒め", "かぶの葉2個分、ちりめんじゃこ大さじ2、醤油小さじ1.5、みりん小さじ1、ごま油、いりごま", "刻んだかぶの葉とじゃこをごま油で炒める。|醤油とみりんを絡め汁気が飛んだらいりごまを振る。|捨てがちなかぶの葉が絶品ご飯のお供に！", "ご飯に混ぜておにぎり弁当にするのも最高！", 0],
+        ["春菊のチョレギサラダ風ナムル", "春菊1/2束、韓国のり(または焼きのり)1枚、ごま油小さじ2、鶏ガラ小さじ1/2、いりごま", "春菊の柔らかい葉を摘み食べやすくちぎる。|ごま油・鶏ガラ・いりごまで和えちぎった海苔を散らす。|生の春菊が驚くほど食べやすい！", "5分でできる居酒屋風おつまみサラダ。", 0],
+        ["じゃがいもと玉ねぎのコンソメスープ", "じゃがいも1個、玉ねぎ1/2個、水350ml、コンソメ小さじ1.5、パセリ", "一口大のじゃがいもと薄切り玉ねぎを水とコンソメで7分煮る。|塩こしょうで味を調えパセリを振る。|洋食メインの日にぴったりの温活スープ。", "ほくほくじゃがいもで体が温まります。", 0],
+        ["大根のゆず味噌田楽風レンジ煮", "大根6cm、味噌・みりん・砂糖各小さじ2、柚子皮(または柚子胡椒少々)", "厚め半月切りの大根を耐熱皿に入れ水大さじ2を振りレンジ5分。|混ぜた味噌ダレを塗っていただく。|煮込まず5分でふろふき大根気分！", "寒い夜にほっこりする和の小鉢。", 0],
+        ["ほうれん草とコーンのバターソテー", "ほうれん草1/2束、コーン缶50g、バター10g、塩こしょう", "3cm幅に切ったほうれん草とコーンをバターで1分半炒める。|塩こしょうでシンプルに味付け。|冬の甘み強いほうれん草だからこその美味しさ！", "お弁当の隙間おかずの定番中の定番。", 0],
+        ["白菜と春雨の中華風とろみスープ", "白菜2枚、緑豆春雨20g、水350ml、鶏ガラ小さじ1.5、醤油小さじ1、水溶き片栗粉、生姜", "細切り白菜と春雨を水・鶏ガラ・醤油・生姜で4分煮る。|水溶き片栗粉で軽くとろみをつける。|とろみ効果で最後まで冷めにくい冬スープ！", "生姜入りで体の芯から温まります。", 0],
+        ["蓮根の明太マヨ（またはたらこマヨ）和え", "蓮根100g、明太子(またはたらこ)1/2腹、マヨネーズ大さじ1、青のり", "薄いいちょう切り蓮根を2分茹でて水気を切る。|ほぐした明太子とマヨネーズで和え青のりを振る。|シャキシャキ食感が楽しいデリ風副菜！", "彩りも綺麗でお弁当のおかずにも大人気。", 0],
+        ["豆腐のあんかけ生姜奴", "絹ごし豆腐1丁、だし汁100ml、醤油・みりん各小さじ2、おろし生姜、水溶き片栗粉", "豆腐を耐熱皿に入れレンジで2分温める。|小鍋でだし・調味料・生姜を沸かし水溶き片栗粉でとろみをつけかける。|冬の冷奴は熱々あんかけで！", "ヘルシーなのに満足感のある温奴。", 0],
+        ["にんじんとツナのハニーマスタードマリネ", "にんじん1/2本、ツナ缶1/2缶、粒マスタード小さじ1.5、酢小さじ2、オリーブオイル小さじ2、砂糖小さじ1", "細切りにんじんをレンジで1分加熱する。|ツナとマリネ液で和えて馴染ませる。|彩り鮮やかなオレンジ色の常備菜！", "お弁当箱の彩り調整に大活躍します。", 0],
+        ["水菜と油揚げのさっと煮", "水菜1/2束、油揚げ1枚、だし汁150ml、醤油・みりん各大さじ1", "だしと調味料・短冊油揚げを沸かす。|4cm幅の水菜を入れ30秒だけサッと煮る。|水菜のシャキシャキ感を残すのがコツ！", "3分で完成するシンプル和食小鉢。", 0],
+        ["ブロッコリーのガリバタ醤油炒め", "ブロッコリー1/2株、バター8g、醤油小さじ1.5、にんにくチューブ1cm", "小房ブロッコリーをレンジで1分半加熱。|フライパンにバターとにんにくを熱し焼き目をつけて醤油を絡める。|香ばしくてお箸が進む簡単副菜。", "お弁当にも入れやすい一口サイズ。", 0],
+        ["かぶの浅漬け・柚子風味", "かぶ2個、塩小さじ1/3、昆布茶(または塩昆布)少々、柚子皮(またはレモン汁少々)", "薄切りかぶと刻んだ葉をポリ袋に入れ塩と昆布茶を揉み込む。|10分置いて水気を軽く絞り柚子を加える。|さっぱりポリポリ美味しい漬物風副菜。", "こってり鍋や照り焼きの箸休めに最高。", 0],
+        ["長芋の磯辺焼き", "長芋8cm、醤油小さじ2、みりん小さじ1、焼きのり1枚、油", "1cm輪切りの長芋をフライパンで両面焼き目がつくまで焼く。|醤油とみりんを絡め焼きのりを巻く。|ホクホク＆シャキシャキの楽しい食感！", "冷めても美味しいのでお弁当にも◎。", 0],
+        ["卵とわかめの中華ふんわりスープ", "卵1個、乾燥わかめ大さじ1、水350ml、鶏ガラ小さじ1.5、ごま油数滴、いりごま", "水と鶏ガラを沸かしわかめを入れる。|溶き卵を流し入れふんわり浮いたらごま油といりごまを振る。|冷蔵庫に野菜が少ない日の救世主スープ！", "常備食材だけで2分で完成します。", 0],
+        ["エリンギとピーマンの塩昆布炒め", "エリンギ1本、ピーマン2個、塩昆布大さじ1、ごま油小さじ1.5", "細切りにしたエリンギとピーマンをごま油で炒める。|火を止めて塩昆布を絡める。|旨味たっぷりで味付け失敗なし！", "お弁当の隙間おかずにもぴったり。", 0],
+        ["大根皮のきんぴら（エコ節約副菜）", "大根の皮(6cm分)、にんじん少々、醤油・みりん各小さじ2、ごま油、いりごま", "厚めにむいた大根の皮を細切りにしごま油で炒める。|醤油とみりんを絡めいりごまを振る。|捨てる部分ゼロのエコ＆美味しい副菜！", "食費節約に嬉しいもう1品。", 0],
+        ["【凝った一品】里芋と明太子のクリーミーグラタン風小鉢", "里芋4個、明太子1/2腹、牛乳大さじ3、マヨネーズ大さじ1、ピザ用チーズ適量", "レンジで柔らかくした里芋を粗く潰しほぐした明太子・牛乳・マヨを混ぜる。|耐熱ココットに入れチーズを乗せてトースターで6分焼く。|ねっとり濃厚な和風グラタン副菜！", "小さなココットで焼くと食卓が一気に華やぎます。", 1],
+        ["【凝った一品】白菜と鶏ささみのミルフィーユ風ロール蒸し", "白菜3枚、鶏ささみ2本、梅肉小さじ2、大葉3枚、ポン酢", "レンジで柔らかくした白菜に開いたささみ・大葉・梅肉を乗せて巻く。|耐熱皿に並べラップをしてレンジで4分加熱し食べやすく切る。|切り口が綺麗なさっぱりごちそう副菜！", "そのままお弁当に入れても型崩れしにくいです。", 1],
+        ["【凝った一品】かぼちゃと豆腐の白玉団子入り和風ポタージュ", "かぼちゃ1/8個、白玉粉30g、絹ごし豆腐40g、だし汁200ml、白味噌(または味噌)大さじ1", "白玉粉と豆腐を練って小さな団子を作り茹でておく。|レンジ加熱したかぼちゃを潰しだし汁と味噌でのばして温める。|器に注ぎモチモチ白玉を浮かべる。", "モチモチ食感が楽しい冬の贅沢スープ！", 1]
+      ]
+    };
+
+    function buildAllRecipes() {
+      const mainBySeason = { spring: [], summer: [], autumn: [], winter: [] };
+      const extraMains = RAW_MAIN_DISHES.extra.map((item, idx) => {
+        const isVegOnly = idx < 55;
+        return {
+          id: `main_extra_${idx}`,
+          type: 'main',
+          season: isVegOnly ? 'vegonly' : 'all',
+          name: item[0],
+          ingredients: item[1],
+          steps: item[2].split('|'),
+          bento: item[3],
+          isElaborate: item[4] === 1
+        };
+      });
+
+      for (const s of ['spring', 'summer', 'autumn', 'winter']) {
+        const seasonalItems = RAW_MAIN_DISHES[s].map((item, idx) => ({
+          id: `main_${s}_${idx}`,
+          type: 'main',
+          season: s,
+          name: item[0],
+          ingredients: item[1],
+          steps: item[2].split('|'),
+          bento: item[3],
+          isElaborate: item[4] === 1
+        }));
+        mainBySeason[s] = [...seasonalItems, ...extraMains];
+      }
+
+      const subBySeason = { spring: [], summer: [], autumn: [], winter: [] };
+      for (const s of ['spring', 'summer', 'autumn', 'winter']) {
+        subBySeason[s] = RAW_SUB_DISHES[s].map((item, idx) => ({
+          id: `sub_${s}_${idx}`,
+          type: 'sub',
+          season: s,
+          name: item[0],
+          ingredients: item[1],
+          steps: item[2].split('|'),
+          bento: item[3],
+          isElaborate: item[4] === 1
+        }));
+      }
+
+      return { mainBySeason, subBySeason };
+    }
+
+    const { mainBySeason: MAIN_DISHES, subBySeason: SUB_DISHES } = buildAllRecipes();
+
+    // =========================================================================
+    // 3. 旬の野菜・食材図鑑データ（メジャー順ソート済・各季節25品＝計100品）
+    // =========================================================================
+    function getIngredientSvg(kind) {
+      const svgs = {
+        leafy: `<svg viewBox="0 0 60 60" class="w-11 h-11"><circle cx="30" cy="32" r="20" fill="#81C784"/><path d="M14 28 C18 14, 42 14, 46 28 C40 22, 20 22, 14 28 Z" fill="#A5D6A7"/><path d="M19 36 C25 29, 35 29, 41 36" stroke="#388E3C" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`,
+        onion: `<svg viewBox="0 0 60 60" class="w-11 h-11"><path d="M30 10 C32 16, 46 22, 46 36 C46 46, 38 51, 30 51 C22 51, 14 46, 14 36 C14 22, 28 16, 30 10 Z" fill="#FFF3E0" stroke="#E6C38E" stroke-width="2"/><path d="M26 11 L24 5 M30 10 L30 4 M34 11 L36 5" stroke="#66BB6A" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+        root: `<svg viewBox="0 0 60 60" class="w-11 h-11"><ellipse cx="28" cy="34" rx="16" ry="12" fill="#E6C280"/><ellipse cx="40" cy="25" rx="10" ry="8" fill="#D4AC66"/><circle cx="23" cy="31" r="1.3" fill="#8D6E63"/><circle cx="33" cy="37" r="1.3" fill="#8D6E63"/></svg>`,
+        carrot: `<svg viewBox="0 0 60 60" class="w-11 h-11"><polygon points="18,44 36,16 44,24" fill="#F38136"/><path d="M39 19 L46 11 M41 21 L50 17 M37 17 L41 9" stroke="#4CAF50" stroke-width="3" stroke-linecap="round"/></svg>`,
+        stalk: `<svg viewBox="0 0 60 60" class="w-11 h-11"><line x1="23" y1="50" x2="25" y2="14" stroke="#4CAF50" stroke-width="5" stroke-linecap="round"/><polygon points="25,9 20,18 30,18" fill="#2E7D32"/><line x1="36" y1="50" x2="35" y2="18" stroke="#66BB6A" stroke-width="5" stroke-linecap="round"/><polygon points="35,13 30,21 40,21" fill="#388E3C"/></svg>`,
+        tomato: `<svg viewBox="0 0 60 60" class="w-11 h-11"><circle cx="30" cy="34" r="18" fill="#E85D4A"/><path d="M30 16 L24 10 L30 14 L36 10 Z" fill="#388E3C"/><path d="M30 16 L19 16 L26 20 Z" fill="#4CAF50"/><path d="M30 16 L41 16 L34 20 Z" fill="#4CAF50"/></svg>`,
+        eggplant: `<svg viewBox="0 0 60 60" class="w-11 h-11"><path d="M38 14 C44 22, 42 44, 26 48 C18 50, 14 44, 18 36 C24 24, 30 18, 38 14 Z" fill="#5E35B1"/><path d="M34 12 L42 18 L39 10 L45 12" stroke="#388E3C" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
+        cucumber: `<svg viewBox="0 0 60 60" class="w-11 h-11"><rect x="15" y="24" width="32" height="11" rx="5.5" transform="rotate(-30 30 30)" fill="#43A047"/><circle cx="24" cy="33" r="1.2" fill="#1B5E20"/><circle cx="32" cy="28" r="1.2" fill="#1B5E20"/></svg>`,
+        pepper: `<svg viewBox="0 0 60 60" class="w-11 h-11"><path d="M20 22 C20 16, 40 16, 40 22 L38 44 C37 49, 23 49, 22 44 Z" fill="#66BB6A"/><path d="M30 17 L30 11" stroke="#2E7D32" stroke-width="3" stroke-linecap="round"/></svg>`,
+        corn: `<svg viewBox="0 0 60 60" class="w-11 h-11"><ellipse cx="30" cy="30" rx="11" ry="18" fill="#FDD835"/><path d="M20 32 C16 38, 18 48, 28 48 M40 32 C44 38, 42 48, 32 48" stroke="#66BB6A" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+        mushroom: `<svg viewBox="0 0 60 60" class="w-11 h-11"><path d="M14 30 C14 16, 46 16, 46 30 Z" fill="#A1887F"/><rect x="24" y="30" width="12" height="16" rx="4" fill="#EFEBE9"/></svg>`,
+        sweetpotato: `<svg viewBox="0 0 60 60" class="w-11 h-11"><path d="M14 36 C16 24, 36 16, 46 22 C50 25, 44 38, 30 44 C18 48, 12 42, 14 36 Z" fill="#AD1457"/></svg>`,
+        pumpkin: `<svg viewBox="0 0 60 60" class="w-11 h-11"><ellipse cx="30" cy="34" rx="19" ry="14" fill="#2E7D32"/><path d="M30 20 C22 25, 22 43, 30 48 M30 20 C38 25, 38 43, 30 48" stroke="#1B5E20" stroke-width="2" fill="none"/><rect x="28" y="13" width="4" height="6" rx="1" fill="#8D6E63"/></svg>`,
+        daikon: `<svg viewBox="0 0 60 60" class="w-11 h-11"><path d="M24 22 L36 22 L34 48 C33 51, 27 51, 26 48 Z" fill="#FAFAFA" stroke="#D7CCC8" stroke-width="2"/><path d="M27 22 L22 11 M30 22 L30 10 M33 22 L38 11" stroke="#4CAF50" stroke-width="3" stroke-linecap="round"/></svg>`,
+        fish: `<svg viewBox="0 0 60 60" class="w-11 h-11"><path d="M11 30 C19 19, 39 19, 47 30 C39 41, 19 41, 11 30 Z" fill="#64B5F6"/><polygon points="46,30 54,23 52,30 54,37" fill="#42A5F5"/><circle cx="19" cy="28" r="2" fill="#1E3A5F"/></svg>`,
+        salmon: `<svg viewBox="0 0 60 60" class="w-11 h-11"><path d="M10 30 C18 21, 42 21, 50 30 C42 39, 18 39, 10 30 Z" fill="#FF8A65"/><path d="M22 25 L25 35 M29 25 L32 35 M36 25 L39 35" stroke="#FFE0B2" stroke-width="2"/></svg>`,
+        shell: `<svg viewBox="0 0 60 60" class="w-11 h-11"><path d="M14 34 C14 20, 46 20, 46 34 C46 43, 38 47, 30 47 C22 47, 14 43, 14 34 Z" fill="#90A4AE"/><path d="M30 23 L30 46 M22 25 L24 45 M38 25 L36 45" stroke="#CFD8DC" stroke-width="1.5"/></svg>`,
+        strawberry: `<svg viewBox="0 0 60 60" class="w-11 h-11"><path d="M18 24 C18 18, 42 18, 42 24 C42 36, 33 48, 30 48 C27 48, 18 36, 18 24 Z" fill="#E53935"/><path d="M22 20 L30 14 L38 20" stroke="#43A047" stroke-width="3" fill="none"/><circle cx="26" cy="29" r="1" fill="#FFF9C4"/><circle cx="34" cy="29" r="1" fill="#FFF9C4"/><circle cx="30" cy="36" r="1" fill="#FFF9C4"/></svg>`,
+        citrus: `<svg viewBox="0 0 60 60" class="w-11 h-11"><circle cx="30" cy="32" r="18" fill="#FFA726"/><ellipse cx="34" cy="14" rx="6" ry="3" fill="#4CAF50"/></svg>`,
+        apple: `<svg viewBox="0 0 60 60" class="w-11 h-11"><path d="M30 20 C22 16, 14 22, 16 34 C18 44, 25 48, 30 46 C35 48, 42 44, 44 34 C46 22, 38 16, 30 20 Z" fill="#E53935"/><path d="M30 19 L32 12" stroke="#6D4C41" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="36" cy="14" rx="5" ry="2.5" fill="#66BB6A"/></svg>`
+      };
+      return svgs[kind] || svgs.leafy;
+    }
+
+    const SEASONAL_ENCYCLOPEDIA = {
+      spring: [
+        { name: "春キャベツ", type: "veg", peak: "3〜5月", icon: "leafy", pick: "巻きがふんわり軽く、葉の緑が鮮やかでツヤがあるもの。", storage: "芯をくり抜き濡れペーパーを詰めてポリ袋で野菜室へ。", pairing: "鶏むねガリバタ炒め、塩昆布ナムル" },
+        { name: "新玉ねぎ", type: "veg", peak: "3〜5月", icon: "onion", pick: "皮が薄くツヤがあり、首がキュッと締まって重みがあるもの。", storage: "水分が多く傷みやすいため、1個ずつ紙に包みポリ袋で冷蔵庫へ。", pairing: "ツナポン酢サラダ、鶏もも照り焼き" },
+        { name: "新じゃがいも", type: "veg", peak: "3〜6月", icon: "root", pick: "皮が薄く滑らかでハリがあり、芽が出ていないもの。", storage: "新聞紙に包んで冷暗所（夏場は野菜室）へ。早めに消費を。", pairing: "鶏手羽元の甘辛煮、青のりバター醤油" },
+        { name: "アスパラガス", type: "veg", peak: "4〜6月", icon: "stalk", pick: "穂先がギュッと締まり、茎が太く真っ直ぐで切り口がみずみずしいもの。", storage: "濡れペーパーで根元を包み、コップ等に立てて野菜室へ。", pairing: "エビとふんわり卵炒め、半熟卵ごまドレ" },
+        { name: "いちご", type: "fruit", peak: "1〜5月", icon: "strawberry", pick: "ヘタの際まで真っ赤に色づき、粒のツブツブがくっきりしているもの。", storage: "洗わずにヘタを下にして重ならないよう保存容器に入れ野菜室へ。", pairing: "食後のデザート、ヨーグルト添え" },
+        { name: "春にんじん", type: "veg", peak: "3〜5月", icon: "carrot", pick: "表面が滑らかでオレンジ色が濃く、切り口の軸が細いもの。", storage: "水気を拭き1本ずつキッチンペーパーに包んでポリ袋で野菜室へ。", pairing: "ツナ卵しりしり、鶏むね肉とのきんぴら" },
+        { name: "スナップエンドウ", type: "veg", peak: "3〜6月", icon: "pepper", pick: "さやがふっくら肉厚で濃い緑色、ガクがピンとしているもの。", storage: "ポリ袋に入れて野菜室へ（筋を取って硬めに塩茹で冷凍も可）。", pairing: "鶏むね塩麹炒め、ゆで卵マヨサラダ" },
+        { name: "たけのこ", type: "veg", peak: "3〜5月", icon: "root", pick: "穂先が黄色っぽく皮にツヤがあり、切り口が白くみずみずしいもの。", storage: "生はすぐアク抜きを。水煮は水を張った容器に入れ毎日水替えして冷蔵。", pairing: "鶏ささみオイスター炒め、若竹汁" },
+        { name: "あさり", type: "fish", peak: "3〜5月", icon: "shell", pick: "殻の模様がくっきりしてツヤがあり、口が固く閉じているもの。", storage: "3%の塩水で暗所に2〜3時間置いて砂抜きし、水気を切って冷蔵（冷凍も可）。", pairing: "春キャベツと酒蒸し、春キャベツ味噌汁" },
+        { name: "カツオ（初鰹）", type: "fish", peak: "4〜5月", icon: "fish", pick: "身が鮮やかな赤色で透明感があり、血合いが黒ずんでいないもの。", storage: "水気を拭きラップでぴっちり包んでチルド室へ入れ当日〜翌日に消費。", pairing: "新玉ねぎたっぷり薬味ポン酢たたき" },
+        { name: "サワラ（鰆）", type: "fish", peak: "3〜5月", icon: "fish", pick: "身が透き通るように艶やかで弾力があり、血合いが鮮やかなもの。", storage: "塩を軽く振り10分置いて水気を拭いてからチルドまたは冷凍保存。", pairing: "菜の花あんかけ、クッキングシート包み蒸し" },
+        { name: "菜の花", type: "veg", peak: "2〜4月", icon: "stalk", pick: "つぼみが固く閉じて花が咲いておらず、茎の切り口がみずみずしいもの。", storage: "濡らした新聞紙に包みポリ袋に入れて野菜室に立てて保存。", pairing: "油揚げのさっと煮びたし、あさり茶碗蒸し" },
+        { name: "さやえんどう・絹さや", type: "veg", peak: "3〜6月", icon: "pepper", pick: "鮮やかな緑色でさやにハリがあり、中の豆が大きくなりすぎていないもの。", storage: "ポリ袋に入れて野菜室へ（3〜4日以内に使い切るのがおすすめ）。", pairing: "厚揚げの甘辛炒め、卵とじ汁" },
+        { name: "新ごぼう", type: "veg", peak: "4〜6月", icon: "stalk", pick: "細めで柔らかく、泥付きでひげ根が少なく弾力があるもの。", storage: "泥付きなら新聞紙に包んで冷暗所へ。洗いごぼうはラップで野菜室へ。", pairing: "鶏むね肉との甘辛きんぴら、ツナごまサラダ" },
+        { name: "そら豆", type: "veg", peak: "4〜6月", icon: "pepper", pick: "さやの緑が濃くツヤがあり、中の豆の輪郭がふっくら分かるもの。", storage: "さや付きのままポリ袋で野菜室へ（鮮度が落ちやすいので早めに調理）。", pairing: "エビとの塩バター炒め、シンプル塩茹で" },
+        { name: "セロリ", type: "veg", peak: "3〜5月", icon: "stalk", pick: "茎が太く筋がくっきりしており、葉が青々として瑞々しいもの。", storage: "葉と茎を切り分け、それぞれ濡れペーパーに包んでポリ袋で野菜室へ。", pairing: "イカとのレモン塩マリネ、中華スープ" },
+        { name: "しらす（春しらす）", type: "fish", peak: "3〜5月", icon: "fish", pick: "一匹ずつふっくらして白くツヤがあり、パック底に水気が溜まっていないもの。", storage: "小分けにしてラップで平らに包み、保存袋に入れて冷凍庫へ（約2週間）。", pairing: "大葉と冷奴のせ、春キャベツペペロン風" },
+        { name: "真鯛（桜鯛）", type: "fish", peak: "3〜5月", icon: "fish", pick: "身が透き通るような桜色でハリがあり、皮目が鮮やかなもの。", storage: "水気を拭いてラップでぴっちり包みチルド室へ（酒蒸しやホイル焼きに最適）。", pairing: "春野菜とのフライパン酒蒸し、鯛めし" },
+        { name: "春菊（春どり）", type: "veg", peak: "3〜5月", icon: "leafy", pick: "茎が細く柔らかめで、下の方まで緑の葉が密についているもの。", storage: "濡らしたキッチンペーパーで根元を包み、ポリ袋に入れて野菜室に立てる。", pairing: "タラのムニエルソース、チョレギ風サラダ" },
+        { name: "クレソン", type: "veg", peak: "3〜5月", icon: "leafy", pick: "葉が濃い緑色でみずみずしく、茎がシャキッと真っ直ぐなもの。", storage: "濡れペーパーで包んでポリ袋に入れ野菜室へ。サラダや鍋のアクセントに。", pairing: "チキンソテー添え、ツナとさっぱり和え" },
+        { name: "甘夏・デコポン", type: "fruit", peak: "3〜5月", icon: "citrus", pick: "皮にハリとツヤがあり、持った時にずっしり重みがあるもの。", storage: "ポリ袋に入れて冷暗所または野菜室へ（約1〜2週間日持ち）。", pairing: "食後のフルーツ、サラダのアクセント" },
+        { name: "キウイフルーツ（国産春出荷）", type: "fruit", peak: "3〜5月", icon: "citrus", pick: "産毛が均一で形がふっくらしており、軽く握って少し弾力を感じるもの。", storage: "硬いものは室温で追熟させ、食べ頃になったらポリ袋で野菜室へ。", pairing: "朝食や食後のビタミン補給に" },
+        { name: "ふき（蕗）", type: "veg", peak: "3〜5月", icon: "stalk", pick: "茎が太すぎず緑色が鮮やかで、筋が通ってシャキッとしているもの。", storage: "板ずりして下茹で後、皮をむいて水に浸した状態で冷蔵庫保存。", pairing: "油揚げとのさっと煮、ちくわと炒め煮" },
+        { name: "山うど・たらの芽", type: "veg", peak: "3〜5月", icon: "stalk", pick: "穂先がギュッと締まり、産毛やトゲがしっかりして乾燥していないもの。", storage: "湿らせたペーパーで包みポリ袋で野菜室へ。春の香りを天ぷらや和え物で。", pairing: "酢味噌和え、フライパン揚げ焼き天ぷら" },
+        { name: "ホタルイカ", type: "fish", peak: "3〜5月", icon: "fish", pick: "身がふっくら丸みがありツヤツヤしていて、目が澄んでいるもの。", storage: "ボイル済みは密閉容器でチルド室へ（目玉と口を取ると口当たり抜群）。", pairing: "菜の花と酢味噌和え、バター醤油炒め" }
+      ],
+      summer: [
+        { name: "トマト・ミニトマト", type: "veg", peak: "6〜8月", icon: "tomato", pick: "ヘタが濃い緑色でピンとしており、お尻に放射状の筋が見えるもの。", storage: "真っ赤なものはポリ袋で野菜室へ。青いものは室温で追熟させると甘みアップ。", pairing: "卵との中華炒め、塩昆布ごま油がけ" },
+        { name: "きゅうり", type: "veg", peak: "6〜8月", icon: "cucumber", pick: "太さが均一でハリがあり、表面のイボがチクチク尖っているもの。", storage: "水気を拭きペーパーで包んでポリ袋に入れ、野菜室に立てて保存。", pairing: "ささみ棒々鶏、タコとガリシア風炒め" },
+        { name: "茄子（なす）", type: "veg", peak: "6〜9月", icon: "eggplant", pick: "皮に濃い紫色のツヤとハリがあり、ヘタの切り口がみずみずしいもの。", storage: "冷えすぎ注意！1本ずつラップで包み野菜室（10℃前後）へ。", pairing: "鶏むね南蛮漬け、レンジ揚げびたし風" },
+        { name: "ピーマン", type: "veg", peak: "6〜9月", icon: "pepper", pick: "濃い緑色でツヤとハリがあり、肩が張っていてヘタが緑色のもの。", storage: "水気を拭きポリ袋に入れて野菜室へ（種ごと調理すると栄養も逃しません）。", pairing: "無限ツナピーマン、ささみチンジャオ風" },
+        { name: "オクラ", type: "veg", peak: "6〜9月", icon: "pepper", pick: "産毛がびっしり生えて濃い緑色のもの（大きすぎると筋っぽいので注意）。", storage: "冷やしすぎ防止にペーパーで包んでポリ袋に入れ野菜室へ。", pairing: "鶏もも梅ポン酢ソテー、長芋ネバネバ和え" },
+        { name: "とうもろこし", type: "veg", peak: "6〜8月", icon: "corn", pick: "皮の緑が濃く、ヒゲが茶褐色でふさふさたくさん生えているもの。", storage: "収穫後から甘みが落ちるため、買ったらすぐレンジで3〜4分加熱してラップ保存！", pairing: "エビと塩バター炒め、枝豆おやき" },
+        { name: "枝豆", type: "veg", peak: "6〜8月", icon: "pepper", pick: "さやの緑が鮮やかで産毛がしっかりあり、豆のふくらみが揃っているもの。", storage: "生はすぐ塩茹でして冷まし、保存容器で冷蔵（または冷凍保存）。", pairing: "鶏ひき肉落とし揚げ、コーンバター炒め" },
+        { name: "ズッキーニ", type: "veg", peak: "6〜8月", icon: "cucumber", pick: "太さが均一で皮にツヤがあり、切り口が乾いて変色していないもの。", storage: "ラップで包むかポリ袋に入れて野菜室へ（約1週間保存可能）。", pairing: "鶏むねレモンペッパー炒め、チーズ焼き" },
+        { name: "ゴーヤ（にがうり）", type: "veg", peak: "6〜8月", icon: "cucumber", pick: "緑色が濃くイボが小さく密に詰まっていて、持った時にずっしり重いもの。", storage: "ワタと種をスプーンで取ってからラップでぴっちり包み野菜室へ。", pairing: "ツナ＆厚揚げチャンプルー、甘酢ピクルス" },
+        { name: "みょうが・大葉", type: "veg", peak: "6〜9月", icon: "leafy", pick: "みょうがはふっくら丸く赤みが鮮やかなもの。大葉は葉先までピンとしたもの。", storage: "大葉は少量の水を入れた瓶に茎を浸けて冷蔵。みょうがは湿らせた紙で包み冷蔵。", pairing: "冷奴ごま油塩、鶏むねさっぱり塩炒め" },
+        { name: "スイカ", type: "fruit", peak: "6〜8月", icon: "tomato", pick: "縞模様がくっきりしてツヤがあり、お尻の丸い部分（花落ち）が小さいもの。", storage: "カットスイカはラップでぴっちり包み野菜室へ（冷やしすぎない方が甘い）。", pairing: "夏の水分＆ミネラル補給デザート" },
+        { name: "桃（もも）", type: "fruit", peak: "7〜8月", icon: "apple", pick: "左右対称にふっくら丸く、甘い香りがして産毛が綺麗に残っているもの。", storage: "食べる1〜2時間前に冷蔵庫へ（長時間冷やすと甘みが落ちるので注意）。", pairing: "食後のごちそうデザート" },
+        { name: "アジ（真鯵）", type: "fish", peak: "6〜8月", icon: "fish", pick: "目が澄んで黒目がくっきりし、お腹にハリがありエラが鮮やかな赤色のもの。", storage: "内臓とゼイゴを取って水気を拭き、ラップで包んでチルド室へ。", pairing: "たっぷり夏野菜の南蛮漬け、塩焼き" },
+        { name: "レタス・サニーレタス", type: "veg", peak: "5〜8月", icon: "leafy", pick: "持った時にふんわり軽く、芯の切り口が白くて10円玉くらいの大きさのもの。", storage: "芯に爪楊枝を3本刺すか濡れペーパーを当ててポリ袋で野菜室へ。", pairing: "茹で鶏むねの香味ダレがけ、サラダ" },
+        { name: "パプリカ", type: "veg", peak: "6〜9月", icon: "pepper", pick: "肉厚でコロンと丸みがあり、皮にツヤとハリがあってヘタが緑色のもの。", storage: "水気を拭きポリ袋に入れて野菜室へ（ピーマンより日持ちします）。", pairing: "彩りマリネ、エビとのチリソース炒め" },
+        { name: "かぼちゃ（夏収穫）", type: "veg", peak: "7〜9月", icon: "pumpkin", pick: "ヘタが乾いてコルク状になり、果肉が濃いオレンジ色で種がふっくらしたもの。", storage: "カット品は種とワタを取り除いてラップで包み野菜室へ。", pairing: "レンジ塩バター煮、鶏ももクリーム煮" },
+        { name: "タコ（真蛸）", type: "fish", peak: "6〜8月", icon: "fish", pick: "ボイル済みのものは吸盤がくっきり大きく、皮が剥げておらず弾力があるもの。", storage: "キッチンペーパーで水気を拭きラップでぴっちり包んでチルド室へ。", pairing: "きゅうりとトマトのガリシア風炒め" },
+        { name: "ししとう", type: "veg", peak: "6〜8月", icon: "pepper", pick: "濃い緑色でツヤがあり、ヘタがピンとしてしおれていないもの。", storage: "ポリ袋に入れて野菜室へ（炒める時は破裂防止に穴を開けると安心）。", pairing: "フライパン焼きびたし、ちくわと甘辛炒め" },
+        { name: "さやいんげん", type: "veg", peak: "6〜9月", icon: "pepper", pick: "全体が鮮やかな緑色で太さが均一、豆の形が目立ちすぎないもの。", storage: "濡れペーパーで包んでポリ袋に入れ野菜室へ（硬めに茹でて冷凍も便利）。", pairing: "定番ごま和え、鶏むね肉とのバター醤油炒め" },
+        { name: "もずく・めかぶ", type: "fish", peak: "5〜7月", icon: "shell", pick: "色ツヤが良く、粘りとシャキシャキした歯ごたえがあるもの。", storage: "パックのまま冷蔵庫へ（スープに入れるととろみと旨味がアップ）。", pairing: "きゅうりと中華スープ、酢の物" },
+        { name: "モロヘイヤ・つるむらさき", type: "veg", peak: "7〜8月", icon: "leafy", pick: "葉が濃い緑色でみずみずしく、茎の切り口が変色していないもの。", storage: "濡れペーパーで根元を包みポリ袋で野菜室に立てる（下茹で冷凍も可）。", pairing: "叩いてオクラとネバネバ和え、おひたし" },
+        { name: "冬瓜（とうがん）", type: "veg", peak: "7〜9月", icon: "pumpkin", pick: "カット品は切り口が白くみずみずしく、種がぎっしり詰まっているもの。", storage: "丸ごとは冷暗所で冬まで保存可能！カット後は種を取りラップで野菜室へ。", pairing: "鶏ささみとの冷やしあんかけ、中華スープ" },
+        { name: "ブルーベリー・ぶどう", type: "fruit", peak: "7〜9月", icon: "strawberry", pick: "皮に白い粉（ブルーム＝鮮度の証）が均一につき、粒にハリがあるもの。", storage: "洗わずにポリ袋やパックのまま野菜室へ入れ、食べる直前に水洗い。", pairing: "冷やして食後のデザートに" },
+        { name: "イカ（スルメイカ・ケンサキ）", type: "fish", peak: "6〜8月", icon: "fish", pick: "皮に透明感とツヤがあり、身が透き通って締まっているもの。", storage: "内臓と軟骨を取り水気を拭いてラップで包みチルドまたは冷凍保存。", pairing: "オクラとバター醤油炒め、トマト炒め" },
+        { name: "みょうがたけ・新生姜", type: "veg", peak: "6〜8月", icon: "root", pick: "新生姜は全体が白くツヤがあり、先端のピンク色が鮮やかなもの。", storage: "新生姜は水を張った密閉容器に浸けて冷蔵庫へ（週1回水替えで長持ち）。", pairing: "甘酢漬け（ガリ）、炊き込みご飯" }
+      ],
+      autumn: [
+        { name: "しめじ・えのき・舞茸", type: "veg", peak: "9〜11月", icon: "mushroom", pick: "カサが開きすぎず肉厚で、軸が白く硬いもの。袋内に水滴がないもの。", storage: "洗わず石づきを落としてほぐし、保存袋で「冷凍保存」すると旨味倍増！", pairing: "秋鮭ホイル焼き、バター醤油ソテー" },
+        { name: "さつまいも", type: "veg", peak: "9〜11月", icon: "sweetpotato", pick: "ふっくら丸みがあり皮の色が均一で、黒い蜜の跡があるもの。", storage: "寒さに弱いため冷蔵庫NG！新聞紙に包んで風通しの良い冷暗所へ。", pairing: "鶏もも甘辛ごま絡め、レモン煮" },
+        { name: "秋鮭（生鮭）", type: "fish", peak: "9〜11月", icon: "salmon", pick: "身が鮮やかなサーモンピンク色でドリップが出ておらずハリがあるもの。", storage: "ペーパーで水気を拭き1切れずつラップ＋保存袋で冷凍保存OK。", pairing: "きのこバター醤油ホイル焼き、南蛮タルタル" },
+        { name: "蓮根（れんこん）", type: "veg", peak: "10〜12月", icon: "root", pick: "ふっくら太く重みがあり、皮に傷が少なく穴の内側が綺麗なもの。", storage: "濡れペーパーで包みポリ袋で野菜室へ。切ったら酢水にさらすと変色防止。", pairing: "鶏ひき肉つくね、きんぴら、明太マヨ和え" },
+        { name: "かぼちゃ", type: "veg", peak: "9〜12月", icon: "pumpkin", pick: "ヘタがコルク状に乾いて窪み、果肉が濃いオレンジ色でずっしり重いもの。", storage: "カット品は種とワタをスプーンで取ってラップし野菜室へ。", pairing: "鶏ももクリーム煮、クリームチーズサラダ" },
+        { name: "里芋", type: "veg", peak: "9〜12月", icon: "root", pick: "泥付きで丸みがあり、皮が湿り気を帯びていてお尻が固いもの。", storage: "寒さ・乾燥に弱いため新聞紙に包み冷暗所へ（冷蔵庫は低温障害に注意）。", pairing: "鶏手羽先とほっこり煮物、のり塩バター" },
+        { name: "エリンギ・しいたけ", type: "veg", peak: "9〜11月", icon: "mushroom", pick: "エリンギは軸が太く白く弾力があるもの。しいたけは傘が肉厚で内側のヒダが白いもの。", storage: "キッチンペーパーに包んでポリ袋に入れ野菜室へ（石づきも刻んで使えます）。", pairing: "鶏ももオイスター炒め、マヨチーズ焼き" },
+        { name: "ごぼう", type: "veg", peak: "10〜12月", icon: "stalk", pick: "太さが均一でヒビ割れがなく、泥付きでひげ根が少ないもの。", storage: "泥付きは新聞紙に包んで冷暗所へ。洗いごぼうはラップで野菜室へ。", pairing: "鶏むね甘辛きんぴら、ツナごまマヨサラダ" },
+        { name: "りんご", type: "fruit", peak: "10〜12月", icon: "apple", pick: "お尻の窪みが深く黄色っぽく色づき、皮にハリと重みがあるもの。", storage: "他の野菜を熟成させるエチレンガスを出すため、ポリ袋で密閉して野菜室へ。", pairing: "食後のフルーツ、サラダのアクセント" },
+        { name: "柿（かき）", type: "fruit", peak: "10〜11月", icon: "citrus", pick: "ヘタが緑色で果実にぴったり隙間なく張り付き、全体が濃い橙色のもの。", storage: "ヘタに湿らせたコットン等を当てポリ袋で野菜室へ（シャキッと食感長持ち）。", pairing: "春菊との白和え風サラダ、デザート" },
+        { name: "鯖（秋さば）", type: "fish", peak: "9〜11月", icon: "fish", pick: "背中の青い模様がくっきり鮮やかで、お腹にハリと銀色のツヤがあるもの。", storage: "傷みが早い魚なので、水気を拭き塩を振ってチルドまたはすぐ冷凍保存へ。", pairing: "竜田揚げおろしポン酢、味噌煮缶アレンジ" },
+        { name: "さんま（秋刀魚）", type: "fish", peak: "9〜10月", icon: "fish", pick: "口先が黄色く、背中が盛り上がって銀色に輝き目が澄んでいるもの。", storage: "内臓を取って水気を拭き、1尾ずつラップで包み保存袋で冷凍も可。", pairing: "フライパン蒲焼きソテー、塩焼きすだち添え" },
+        { name: "梨（なし）", type: "fruit", peak: "8〜10月", icon: "apple", pick: "お尻がふっくら広く、皮にハリがあり持った時にずっしり重いもの。", storage: "乾燥を防ぐため1個ずつポリ袋に入れ、ヘタを下にして野菜室へ。", pairing: "食後のひんやりデザート" },
+        { name: "チンゲン菜", type: "veg", peak: "9〜11月", icon: "leafy", pick: "株元がふっくら丸くツヤがあり、葉の緑が鮮やかでピンとしたもの。", storage: "濡らしたキッチンペーパーで包みポリ袋に入れて野菜室に立てて保存。", pairing: "鶏むねオイスター炒め、中華卵スープ" },
+        { name: "落花生（生落花生）", type: "veg", peak: "9〜10月", icon: "root", pick: "さやの網目がくっきりしていて重みがあり、乾燥しすぎていないもの。", storage: "生のまま塩水で30〜40分茹でて冷まし、冷蔵または小分け冷凍保存。", pairing: "ほくほく塩茹で落花生（おつまみに最高）" },
+        { name: "栗（くり）", type: "fruit", peak: "9〜10月", icon: "sweetpotato", pick: "鬼皮に濃い茶色のツヤとハリがあり、虫食いの穴がなくずっしり重いもの。", storage: "ポリ袋に入れてチルド室で数日置くと甘みが増します（茹でて冷凍もOK）。", pairing: "栗ご飯、甘露煮" },
+        { name: "いちじく", type: "fruit", peak: "8〜10月", icon: "apple", pick: "全体が赤褐色に色づき、お尻が少し裂けかけて甘い香りがするもの。", storage: "傷みやすいため1個ずつキッチンペーパーで包みポリ袋で野菜室へ。", pairing: "食後のデザート、生ハムやチーズ添え" },
+        { name: "ぎんなん（銀杏）", type: "fruit", peak: "10〜11月", icon: "root", pick: "殻が白くツヤがあり、振ってもカラカラ音がしない身が詰まったもの。", storage: "殻付きのまま紙袋に入れて野菜室へ（封筒に入れてレンジ加熱で簡単殻むき）。", pairing: "茶碗蒸し、塩煎りぎんなん" },
+        { name: "むかご", type: "veg", peak: "10〜11月", icon: "root", pick: "粒がふっくら大きくハリがあり、皮にシワが寄っていないもの。", storage: "ポリ袋に入れて野菜室へ。洗って皮ごとご飯と一緒に炊くとホクホクに！", pairing: "むかごご飯、素揚げ塩振り" },
+        { name: "カツオ（戻り鰹）", type: "fish", peak: "9〜10月", icon: "fish", pick: "初鰹より脂が乗りピンクがかった赤色で、身にモチモチ感があるもの。", storage: "チルド室で保存し当日中に消費。にんにく醤油や生姜ポン酢が好相性。", pairing: "お刺身、薬味たっぷりたたき" },
+        { name: "カマス", type: "fish", peak: "9〜11月", icon: "fish", pick: "体表に銀色のツヤがあり、身がピンと張って目が澄んでいるもの。", storage: "ウロコと内臓を取って水気を拭き、塩を振ってチルド室へ。", pairing: "シンプル塩焼き、バタームニエル" },
+        { name: "太刀魚（たちうお）", type: "fish", peak: "9〜11月", icon: "fish", pick: "銀色の皮がピカピカに輝き、傷や剥がれが少なく身に弾力があるもの。", storage: "切り身をキッチンペーパーで水気を拭きラップでぴっちり包みチルドへ。", pairing: "バター醤油ムニエル、蒲焼き風ソテー" },
+        { name: "ざくろ・すだち", type: "fruit", peak: "9〜10月", icon: "citrus", pick: "すだちは皮の緑色が濃くツヤがあり、固く締まっているもの。", storage: "すだちは1個ずつラップで包むかポリ袋に入れて野菜室へ（果汁冷凍も可）。", pairing: "焼き魚やきのこソテーにキュッと搾って" },
+        { name: "食用菊（もってのほか）", type: "veg", peak: "10〜11月", icon: "citrus", pick: "花びらが密集して鮮やかな紫色や黄色をしており、萎れていないもの。", storage: "花びらを摘んで酢少々を入れた熱湯で30秒茹で、水気を絞って冷蔵。", pairing: "ほうれん草とのおひたし、酢の物" },
+        { name: "まこもだけ", type: "veg", peak: "9〜10月", icon: "stalk", pick: "皮の緑が鮮やかで切り口が白くみずみずしく、黒い斑点（黒穂菌）が少ないもの。", storage: "皮付きのまま濡れペーパーで包みポリ袋で野菜室へ。筍のような食感が魅力。", pairing: "鶏ささみオイスター炒め、きんぴら" }
+      ],
+      winter: [
+        { name: "白菜", type: "veg", peak: "11〜2月", icon: "leafy", pick: "ずっしり重く巻きが詰まっているもの。カット品は断面が平らなもの。", storage: "丸ごとは新聞紙で包み立てて冷暗所へ。カット品は芯に切れ目を入れラップで野菜室。", pairing: "鶏ももうま塩煮、ツナミルフィーユ蒸し" },
+        { name: "大根", type: "veg", peak: "11〜2月", icon: "daikon", pick: "白くツヤがありずっしり重く、毛穴が真っ直ぐ並んでいるもの。", storage: "葉と根を分け、根はラップで野菜室に立てる。上部はサラダ、中部は煮物、先端はおろしに。", pairing: "時短ぶり大根、鶏手羽元生姜煮、皮きんぴら" },
+        { name: "長ねぎ", type: "veg", peak: "11〜2月", icon: "stalk", pick: "白い部分が長く巻きがしっかり締まり、弾力があって緑との境界がくっきりしたもの。", storage: "カット後は湿らせたペーパーで包みポリ袋に入れて野菜室に立てて保存。", pairing: "鶏ももねぎま風照り焼き、トロトロ焼き浸し" },
+        { name: "ほうれん草", type: "veg", peak: "11〜2月", icon: "leafy", pick: "葉が肉厚で濃い緑色、根元が鮮やかなピンク色のものは甘み抜群！", storage: "濡らした新聞紙で包みポリ袋に入れて野菜室に立てて保存（寝かせると栄養減）。", pairing: "鶏むねガリバタ炒め、定番ごま和え" },
+        { name: "ブロッコリー", type: "veg", peak: "11〜3月", icon: "leafy", pick: "つぼみがギュッと固く締まり中央がこんもり盛り上がっているもの（茎も美味しい！）。", storage: "ポリ袋に入れて野菜室に立てて保存（0〜2℃のチルド室だとさらに長持ち）。", pairing: "エビ卵マヨ炒め、塩昆布ごま和え" },
+        { name: "小松菜", type: "veg", peak: "12〜2月", icon: "leafy", pick: "葉が肉厚でピンとしており、茎が太くしっかりしているもの。", storage: "濡れペーパーで根元を包みポリ袋に入れて野菜室に立てる（アクが少なく下茹で不要）。", pairing: "厚揚げ鶏そぼろあんかけ、油揚げ煮びたし" },
+        { name: "みかん（温州みかん）", type: "fruit", peak: "11〜2月", icon: "citrus", pick: "皮のオレンジ色が濃くキメが細かく、ヘタが小さく黄色っぽいもの。", storage: "風通しの良い冷暗所へ（重みで傷まないようヘタを下にして並べるのがコツ）。", pairing: "冬のこたつ＆食後のビタミン補給に" },
+        { name: "ブリ（寒ぶり）", type: "fish", peak: "12〜2月", icon: "fish", pick: "血合いが鮮やかな赤色で身に透明感があり、脂が乗ってツヤがあるもの。", storage: "塩を軽く振り10分置いて臭みの水分を拭いてからチルドまたは冷凍保存。", pairing: "フライパン照り焼き、塩焼きおろしポン酢" },
+        { name: "タラ（真鱈）", type: "fish", peak: "12〜2月", icon: "fish", pick: "身が透き通るような乳白色でハリがあり、ドリップが出ていないもの。", storage: "塩を振り10分置いて水気を拭くと身が締まり臭みが消えます（チルド保存）。", pairing: "ピリ辛スンドゥブ鍋、じゃがいもグラタン" },
+        { name: "水菜", type: "veg", peak: "11〜2月", icon: "leafy", pick: "根元から葉先までピンと張りがあり、葉の切れ込みがくっきりしているもの。", storage: "濡れペーパーで包みポリ袋に入れて野菜室に立てて保存。", pairing: "鶏ひき肉はりはり小鍋、油揚げさっと煮" },
+        { name: "かぶ（蕪）", type: "veg", peak: "11〜2月", icon: "daikon", pick: "白くツヤがあり丸く滑らかで、葉が青々としてみずみずしいもの。", storage: "買ったらすぐ葉と根を切り分け、それぞれポリ袋で野菜室へ（葉はふりかけに！）。", pairing: "鶏ひき肉そぼろ煮、柚子浅漬け" },
+        { name: "春菊", type: "veg", peak: "11〜2月", icon: "leafy", pick: "茎が細く柔らかめで、下の方まで緑の葉が密についているもの。", storage: "濡らしたペーパーで根元を包みポリ袋で野菜室に立てる（冬の春菊は生食も絶品）。", pairing: "チョレギ風ナムル、ささみわさびマヨ和え" },
+        { name: "牡蠣（かき）", type: "fish", peak: "11〜2月", icon: "shell", pick: "身がふっくら丸く乳白色でツヤがあり、ヒダ（黒い縁）がくっきりしているもの。", storage: "パックのままチルド室へ入れ消費期限内に加熱調理（片栗粉で優しく振り洗い）。", pairing: "白菜と豆乳味噌鍋、バター醤油ソテー" },
+        { name: "カリフラワー", type: "veg", peak: "11〜2月", icon: "leafy", pick: "花蕾が真っ白で固く締まっており、持った時にずっしり重みがあるもの。", storage: "ラップでぴっちり包むかポリ袋に入れて野菜室へ（茹でる時少し酢を入れると真っ白に）。", pairing: "カレー粉マヨ炒め、クリームシチュー" },
+        { name: "ゆず（柚子）", type: "fruit", peak: "11〜12月", icon: "citrus", pick: "皮にハリと濃い黄色いツヤがあり、爽やかな香りが強く漂うもの。", storage: "1個ずつラップで包みポリ袋で野菜室へ（皮を千切りにして冷凍しておくと便利！）。", pairing: "大根ゆず味噌田楽、ブリ塩焼きポン酢" },
+        { name: "いよかん・ぽんかん", type: "fruit", peak: "1〜3月", icon: "citrus", pick: "皮のオレンジ色が濃くツヤがあり、甘酸っぱい香りがして重みがあるもの。", storage: "ポリ袋に入れて冷暗所または野菜室へ（1〜2週間日持ちします）。", pairing: "食後のジューシーデザート" },
+        { name: "芽キャベツ", type: "veg", peak: "12〜2月", icon: "leafy", pick: "濃い緑色で葉がギュッと固く巻いており、切り口が変色していないもの。", storage: "ポリ袋に入れて野菜室へ。芯に十字の切り込みを入れると火が通りやすいです。", pairing: "鶏ももクリーム煮、オリーブオイルソテー" },
+        { name: "ちぢみほうれん草", type: "veg", peak: "12〜2月", icon: "leafy", pick: "寒さに当てて葉が肉厚で縮れており、地面に広がるように育ったもの。", storage: "通常のほうれん草より糖度が高く甘い！ポリ袋で野菜室へ入れさっと茹でて味わう。", pairing: "コーンバターソテー、おひたし" },
+        { name: "長芋・山芋", type: "veg", peak: "11〜2月", icon: "daikon", pick: "皮にハリがあり切り口が白く変色しておらず、ずっしり重みがあるもの。", storage: "丸ごとは冷暗所、カット後は切り口にラップを密着させて野菜室へ（冷凍すりおろしも可）。", pairing: "長芋の磯辺焼き、短冊梅おかか和え" },
+        { name: "金時にんじん（京にんじん）", type: "veg", peak: "12〜1月", icon: "carrot", pick: "鮮やかな深紅色で皮が滑らか、細長くスラッとして先まで赤いもの。", storage: "ポリ袋に入れて野菜室へ。普通の人参より柔らかく甘みが強いのが特徴。", pairing: "筑前煮風鶏煮物、彩りきんぴら" },
+        { name: "ワカサギ・シシャモ（本ししゃも）", type: "fish", peak: "11〜2月", icon: "fish", pick: "銀色の皮にツヤがあり、お腹が破れておらず身がピンとしているもの。", storage: "水気を拭きキッチンペーパーを敷いた密閉容器でチルド室へ。", pairing: "フライパン唐揚げ、南蛮漬け" },
+        { name: "せり（芹）", type: "veg", peak: "12〜2月", icon: "stalk", pick: "葉の緑が鮮やかで茎がみずみずしく、根元が白くシャキッとしているもの。", storage: "濡らしたペーパーで包みポリ袋で野菜室に立てる（根っこまで洗って鍋に入れると絶品）。", pairing: "鶏ひき肉団子とせり鍋、おひたし" },
+        { name: "聖護院大根・かぶ", type: "veg", peak: "12〜2月", icon: "daikon", pick: "丸く大きくずっしり重みがあり、皮にツヤとハリがあるもの。", storage: "普通の大根より肉質が柔らかく煮崩れしにくいため、ラップで野菜室へ。", pairing: "鶏そぼろとろみ煮、ふろふき風" },
+        { name: "ゆりね（百合根）", type: "veg", peak: "11〜1月", icon: "onion", pick: "全体が白くふっくら締まっており、鱗片（りんぺん）に傷や黒ずみが少ないもの。", storage: "おがくずや新聞紙に包んでポリ袋に入れ野菜室へ。ホクホク上品な甘み。", pairing: "茶碗蒸し、バター醤油炒め" },
+        { name: "あんこう・ふぐ切り身", type: "fish", peak: "12〜2月", icon: "fish", pick: "身に透明感と弾力があり、ドリップが出ておらず皮目が綺麗なもの。", storage: "鍋用切り身は水気を拭きチルド室へ入れ当日中に調理。出汁が抜群に出ます。", pairing: "白菜と長ねぎの寄せ鍋、唐揚げ" }
+      ]
+    };
+
+    // =========================================================================
+    // 4. Web Audio API 効果音エンジン
+    // =========================================================================
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function getAudioContext() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('soundToggleBtn');
+      btn.textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) {
+        playTone(660, 0.08, 'sine', 0.12);
+        showToast('効果音をONにしました', '🔊');
+      } else {
+        showToast('効果音をOFFにしました', '🔇');
+      }
+    }
+
+    function playTone(freq, duration, type = 'triangle', volume = 0.12, delay = 0) {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {}
+    }
+
+    function playTickSound(stepIndex) {
+      const scale = [523.25, 587.33, 659.25, 783.99, 880.0];
+      const freq = scale[stepIndex % scale.length];
+      playTone(freq, 0.045, 'triangle', 0.09);
+    }
+
+    function playWinSound(isElaborate) {
+      if (isElaborate) {
+        playTone(523.25, 0.14, 'triangle', 0.14, 0.00);
+        playTone(659.25, 0.14, 'triangle', 0.14, 0.08);
+        playTone(783.99, 0.14, 'triangle', 0.14, 0.16);
+        playTone(1046.50, 0.28, 'sine', 0.16, 0.24);
+        playTone(1318.51, 0.36, 'triangle', 0.14, 0.32);
+      } else {
+        playTone(783.99, 0.13, 'sine', 0.13, 0.00);
+        playTone(1046.50, 0.28, 'triangle', 0.14, 0.10);
+      }
+    }
+
+    function playSaveSound() {
+      playTone(587.33, 0.09, 'sine', 0.11, 0.00);
+      playTone(880.00, 0.16, 'triangle', 0.12, 0.07);
+    }
+
+    // =========================================================================
+    // 5. アプリ状態管理＆永続化（マルチイヤー対応・ID文字列正規化）
+    // =========================================================================
+    const initialDateObj = new Date();
+
+    let state = {
+      baseBudget: 30000,
+      monthlyBudgets: {},
+      expenses: [],
+      receivedStatus: {}
+    };
+
+    let viewYear = initialDateObj.getFullYear();
+    let viewMonth = initialDateObj.getMonth() + 1;
+    let selectedAddCategory = 'super';
+    let selectedEditCategory = 'super';
+    let recordFilterCat = 'all';
+
+    // 献立ガチャ状態
+    let menuSeason = getSeasonFromMonth(viewMonth);
+    let currentMainDish = null;
+    let currentSubDish = null;
+    let isSubVisible = false;
+    let isMainSpinning = false;
+    let isSubSpinning = false;
+
+    // 旬食材図鑑状態
+    let encyclopediaSeason = getSeasonFromMonth(viewMonth);
+    let encyclopediaType = 'all';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.baseBudget = parsed.baseBudget !== undefined ? Number(parsed.baseBudget) : 30000;
+          state.monthlyBudgets = parsed.monthlyBudgets && typeof parsed.monthlyBudgets === 'object' ? parsed.monthlyBudgets : {};
+          state.expenses = Array.isArray(parsed.expenses)
+            ? parsed.expenses.map((exp, i) => ({
+                ...exp,
+                id: String(exp.id || `exp_migrated_${i}_${Date.now()}`),
+                amount: Number(exp.amount || 0),
+                category: exp.category || 'super',
+                memo: exp.memo || ''
+              }))
+            : [];
+          state.receivedStatus = parsed.receivedStatus || {};
+        }
+      } catch (e) {
+        console.error('データ読み込みエラー:', e);
+      }
+    }
+
+    function getBudgetForMonthKey(key) {
+      if (state.monthlyBudgets && Object.prototype.hasOwnProperty.call(state.monthlyBudgets, key)) {
+        const val = Number(state.monthlyBudgets[key]);
+        if (!isNaN(val) && val >= 0) {
+          return { amount: val, isCustom: true };
+        }
+      }
+      return { amount: Number(state.baseBudget) || 30000, isCustom: false };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('データ保存エラー:', e);
+      }
+    }
+
+    function getMonthKey(year, month) {
+      return `${year}-${String(month).padStart(2, '0')}`;
+    }
+
+    function showToast(msg, icon = '🥬') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      document.getElementById('toastIcon').textContent = icon;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 6. マルチイヤー自動繰越計算ロジック
+    // =========================================================================
+    function calculateMonthFinancials(targetYear, targetMonth) {
+      const targetKey = getMonthKey(targetYear, targetMonth);
+      const monthlySpentMap = {};
+      let minYear = targetYear;
+      let minMonth = targetMonth;
+
+      for (const exp of state.expenses) {
+        if (!exp.date || exp.date.length < 7) continue;
+        const y = parseInt(exp.date.slice(0, 4), 10);
+        const m = parseInt(exp.date.slice(5, 7), 10);
+        if (isNaN(y) || isNaN(m)) continue;
+        const key = getMonthKey(y, m);
+        monthlySpentMap[key] = (monthlySpentMap[key] || 0) + Number(exp.amount || 0);
+
+        if (y < minYear || (y === minYear && m < minMonth)) {
+          minYear = y;
+          minMonth = m;
+        }
+      }
+
+      if (state.monthlyBudgets) {
+        for (const key of Object.keys(state.monthlyBudgets)) {
+          if (key.length >= 7) {
+            const y = parseInt(key.slice(0, 4), 10);
+            const m = parseInt(key.slice(5, 7), 10);
+            if (!isNaN(y) && !isNaN(m) && (y < minYear || (y === minYear && m < minMonth))) {
+              minYear = y;
+              minMonth = m;
+            }
+          }
+        }
+      }
+
+      if (targetYear < minYear || (targetYear === minYear && targetMonth < minMonth)) {
+        const monthBudgetInfo = getBudgetForMonthKey(targetKey);
+        const spent = monthlySpentMap[targetKey] || 0;
+        const effectiveBudget = monthBudgetInfo.amount;
+        return {
+          baseBudget: monthBudgetInfo.amount,
+          isCustomBudget: monthBudgetInfo.isCustom,
+          prevRollover: 0,
+          effectiveBudget,
+          spent,
+          remaining: effectiveBudget - spent
+        };
+      }
+
+      let curY = minYear;
+      let curM = minMonth;
+      let rollover = 0;
+
+      while (curY < targetYear || (curY === targetYear && curM <= targetMonth)) {
+        const key = getMonthKey(curY, curM);
+        const monthBudgetInfo = getBudgetForMonthKey(key);
+        const spent = monthlySpentMap[key] || 0;
+        const effectiveBudget = monthBudgetInfo.amount + rollover;
+        const endingBalance = effectiveBudget - spent;
+
+        if (curY === targetYear && curM === targetMonth) {
+          return {
+            baseBudget: monthBudgetInfo.amount,
+            isCustomBudget: monthBudgetInfo.isCustom,
+            prevRollover: rollover,
+            effectiveBudget,
+            spent,
+            remaining: endingBalance
+          };
+        }
+
+        rollover = endingBalance;
+        curM++;
+        if (curM > 12) {
+          curM = 1;
+          curY++;
+        }
+      }
+
+      const fallbackInfo = getBudgetForMonthKey(targetKey);
+      return {
+        baseBudget: fallbackInfo.amount,
+        isCustomBudget: fallbackInfo.isCustom,
+        prevRollover: 0,
+        effectiveBudget: fallbackInfo.amount,
+        spent: 0,
+        remaining: fallbackInfo.amount
+      };
+    }
+
+    function formatYen(amount) {
+      const sign = amount < 0 ? '-' : '';
+      return `${sign}¥${Math.abs(Math.round(amount)).toLocaleString()}`;
+    }
+
+    function formatSignedYen(amount) {
+      if (amount > 0) return `+¥${Math.round(amount).toLocaleString()}`;
+      if (amount < 0) return `-¥${Math.abs(Math.round(amount)).toLocaleString()}`;
+      return '±¥0';
+    }
+
+    // =========================================================================
+    // 7. UI描画・更新関数群
+    // =========================================================================
+    function renderCategoryButtons(containerId, selectedId, onSelectFnName) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = STORE_CATEGORIES.map(cat => {
+        const active = cat.id === selectedId;
+        return `
+          <button type="button" onclick="${onSelectFnName}('${cat.id}')"
+            class="btn-bounce py-2 px-1 rounded-xl border-2 text-center flex flex-col items-center justify-center gap-0.5 transition-all min-w-0 ${
+              active
+                ? 'border-[#E85D4A] bg-[#FFF0EE] text-[#C63D32] font-extrabold shadow-xs'
+                : 'border-[#EADBC4] bg-[#FFFDF9] text-[#5C4E44] font-bold'
+            }">
+            <span class="text-base leading-none">${cat.icon}</span>
+            <span class="text-[10px] leading-tight truncate w-full px-0.5">${cat.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectAddCategory(id) {
+      selectedAddCategory = id;
+      renderCategoryButtons('categorySelector', selectedAddCategory, 'selectAddCategory');
+    }
+
+    function selectEditCategory(id) {
+      selectedEditCategory = id;
+      renderCategoryButtons('editCategorySelector', selectedEditCategory, 'selectEditCategory');
+    }
+
+    function updateAllViews() {
+      document.getElementById('headerYearMonth').textContent = `${viewYear}年 ${viewMonth}月`;
+
+      // ① 食費カード更新
+      const fin = calculateMonthFinancials(viewYear, viewMonth);
+      const remEl = document.getElementById('remainingAmount');
+      remEl.textContent = formatYen(fin.remaining);
+      remEl.className = `text-3xl font-extrabold tracking-tight ${
+        fin.remaining < 0 ? 'text-[#E85D4A]' : fin.remaining < 5000 ? 'text-[#EF6C00]' : 'text-[#4CAF50]'
+      }`;
+
+      const now = new Date();
+      const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
+      let remDays = daysInMonth;
+      if (viewYear === now.getFullYear() && viewMonth === now.getMonth() + 1) {
+        remDays = Math.max(1, daysInMonth - now.getDate() + 1);
+      }
+      const perDay = fin.remaining > 0 ? Math.floor(fin.remaining / remDays) : 0;
+      document.getElementById('dailyGuide').textContent =
+        fin.remaining > 0 ? `（残り${remDays}日：1日 ¥${perDay.toLocaleString()}目安）` : '（予算オーバー中）';
+
+      const ratio = fin.effectiveBudget > 0 ? Math.max(0, Math.min(100, (fin.remaining / fin.effectiveBudget) * 100)) : 0;
+      const bar = document.getElementById('budgetProgressBar');
+      bar.style.width = `${ratio}%`;
+      if (fin.remaining < 0) {
+        bar.className = 'h-full rounded-full bg-[#E85D4A] transition-all duration-300';
+      } else if (ratio < 25) {
+        bar.className = 'h-full rounded-full bg-[#F5B041] transition-all duration-300';
+      } else {
+        bar.className = 'h-full rounded-full bg-gradient-to-r from-[#66BB6A] to-[#4CAF50] transition-all duration-300';
+      }
+
+      document.getElementById('statBaseBudgetLabel').innerHTML = fin.isCustomBudget
+        ? `<span class="text-[#9A6700] font-extrabold">${viewMonth}月予算(2人)</span><span class="text-[#D48817] font-extrabold">✎</span>`
+        : `<span>基本予算(2人)</span><span class="text-[#D48817] font-extrabold">✎</span>`;
+      document.getElementById('statBaseBudget').textContent = formatYen(fin.baseBudget);
+
+      const rollEl = document.getElementById('statRollover');
+      rollEl.textContent = formatSignedYen(fin.prevRollover);
+      rollEl.className = `font-bold mt-0.5 truncate ${fin.prevRollover < 0 ? 'text-[#E85D4A]' : 'text-[#4CAF50]'}`;
+      document.getElementById('statMonthSpent').textContent = formatYen(fin.spent);
+
+      renderHalfReceivedButton();
+
+      // ④ この月の記録カード更新
+      renderMonthRecordList();
+
+      // 集計・設定タブ更新
+      renderSettingsCategoryBreakdown();
+      renderYearlyLedger();
+    }
+
+    // =========================================================================
+    // 8. 半額受取チェック機能
+    // =========================================================================
+    function renderHalfReceivedButton() {
+      const key = getMonthKey(viewYear, viewMonth);
+      const info = state.receivedStatus[key];
+      const monthBudgetInfo = getBudgetForMonthKey(key);
+      const halfAmount = Math.round(monthBudgetInfo.amount / 2);
+      const btn = document.getElementById('halfReceivedBtn');
+      const badge = document.getElementById('halfReceivedBadge');
+      const sub = document.getElementById('halfReceivedSub');
+
+      if (info && info.received) {
+        btn.className = 'btn-bounce shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#66BB6A] bg-[#E8F5E9] text-[#2E7D32] text-[11px] font-extrabold transition-all';
+        badge.textContent = '✅ 相手分 受取済';
+        sub.textContent = info.date ? `(${info.date.slice(5).replace('-', '/')})` : `(¥${halfAmount.toLocaleString()})`;
+      } else {
+        btn.className = 'btn-bounce shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#F5B041] bg-[#FFF8E6] text-[#9A6700] text-[11px] font-extrabold transition-all';
+        badge.textContent = '⬜ 相手分 未受取';
+        sub.textContent = `(¥${halfAmount.toLocaleString()})`;
+      }
+    }
+
+    function toggleHalfReceived() {
+      const key = getMonthKey(viewYear, viewMonth);
+      const current = state.receivedStatus[key];
+      if (current && current.received) {
+        state.receivedStatus[key] = { received: false, date: null };
+        showToast(`${viewMonth}月の半額受取を「未受取」に戻しました`, '↩️');
+      } else {
+        state.receivedStatus[key] = { received: true, date: getTodayString() };
+        playSaveSound();
+        showToast(`${viewMonth}月の相手分（半額）受取を記録しました！`, '🤝');
+      }
+      saveState();
+      renderHalfReceivedButton();
+      renderYearlyLedger();
+    }
+
+    // =========================================================================
+    // 9. 支出の登録・編集・削除・この月の記録描画
+    // =========================================================================
+    function handleAddExpense(e) {
+      e.preventDefault();
+      const dateVal = document.getElementById('inputDate').value || getTodayString();
+      const amountVal = parseInt(document.getElementById('inputAmount').value, 10);
+      const memoVal = document.getElementById('inputMemo').value.trim();
+
+      if (isNaN(amountVal) || amountVal === 0) {
+        showToast('金額を入力してください', '⚠️');
+        return;
+      }
+
+      const newExp = {
+        id: 'exp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        date: dateVal,
+        amount: amountVal,
+        category: selectedAddCategory,
+        memo: memoVal
+      };
+
+      state.expenses.push(newExp);
+      saveState();
+      playSaveSound();
+
+      viewYear = parseInt(dateVal.slice(0, 4), 10);
+      viewMonth = parseInt(dateVal.slice(5, 7), 10);
+
+      document.getElementById('inputAmount').value = '';
+      document.getElementById('inputMemo').value = '';
+
+      initLedgerYearSelect();
+      updateAllViews();
+      const catObj = STORE_CATEGORIES.find(c => c.id === selectedAddCategory);
+      showToast(`${catObj ? catObj.label : ''} ¥${amountVal.toLocaleString()} を記録しました！`, catObj ? catObj.icon : '🍅');
+    }
+
+    function getCategoryMeta(catId) {
+      return STORE_CATEGORIES.find(c => c.id === catId) || STORE_CATEGORIES[0];
+    }
+
+    function createExpenseItemHTML(exp) {
+      const cat = getCategoryMeta(exp.category);
+      const dayLabel = exp.date ? exp.date.slice(5).replace('-', '/') : '--/--';
+      const safeId = escapeHTML(String(exp.id));
+      return `
+        <div onclick="openEditModal('${safeId}')" class="btn-bounce cursor-pointer flex items-center justify-between gap-2.5 p-2.5 rounded-2xl bg-[#FFFDF9] hover:bg-[#FFF6E8] border border-[#EFE2CC]">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-base" style="background-color: ${cat.bg};">
+              ${cat.icon}
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-extrabold text-[#79685C]">${dayLabel}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full" style="background-color: ${cat.bg}; color: ${cat.color};">${cat.label}</span>
+              </div>
+              <p class="text-xs font-bold text-[#3B2F27] truncate mt-0.5">
+                ${exp.memo ? escapeHTML(exp.memo) : '<span class="text-[#B5A598] font-normal">（メモなし・タップで編集）</span>'}
+              </p>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-sm font-extrabold text-[#3B2F27]">¥${Number(exp.amount).toLocaleString()}</div>
+            <div class="text-[10px] text-[#9E8E80]">編集 ✎</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getMonthExpenses(year, month) {
+      const prefix = getMonthKey(year, month);
+      return state.expenses
+        .filter(e => e.date && e.date.startsWith(prefix))
+        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    }
+
+    function renderRecordFilterPills() {
+      const container = document.getElementById('recordFilterPills');
+      const pills = [{ id: 'all', label: 'すべて', icon: '📋' }, ...STORE_CATEGORIES];
+      container.innerHTML = pills.map(p => {
+        const active = recordFilterCat === p.id;
+        return `
+          <button type="button" onclick="setRecordFilter('${p.id}')" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-extrabold border transition-all ${
+            active ? 'bg-[#3B2F27] text-white border-[#3B2F27]' : 'bg-white text-[#6B5B4E] border-[#E5D4BC]'
+          }">
+            ${p.icon} ${p.label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function setRecordFilter(catId) {
+      recordFilterCat = catId;
+      renderRecordFilterPills();
+      renderMonthRecordList();
+    }
+
+    function renderMonthRecordList() {
+      document.getElementById('monthRecordTitle').textContent = `${viewYear}年${viewMonth}月の記録（タップで編集）`;
+      const monthItems = getMonthExpenses(viewYear, viewMonth);
+      document.getElementById('monthRecordCountBadge').textContent = `${monthItems.length}件`;
+
+      const filterArea = document.getElementById('homeRecordFilterArea');
+      if (monthItems.length === 0) {
+        filterArea.classList.add('hidden');
+      } else {
+        filterArea.classList.remove('hidden');
+      }
+
+      const keyword = (document.getElementById('recordSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = monthItems.filter(item => {
+        const matchCat = recordFilterCat === 'all' || item.category === recordFilterCat;
+        const matchText = !keyword ||
+          (item.memo && item.memo.toLowerCase().includes(keyword)) ||
+          getCategoryMeta(item.category).label.includes(keyword);
+        return matchCat && matchText;
+      });
+
+      const listEl = document.getElementById('monthExpenseList');
+      if (monthItems.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-5 text-xs text-[#9E8E80]">まだこの月の買い物記録はありません 🥬</div>`;
+        return;
+      }
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-5 text-xs text-[#9E8E80]">条件に一致する記録が見つかりませんでした</div>`;
+        return;
+      }
+      listEl.innerHTML = filtered.map(createExpenseItemHTML).join('');
+    }
+
+    function openEditModal(id) {
+      const targetId = String(id);
+      const exp = state.expenses.find(e => String(e.id) === targetId);
+      if (!exp) {
+        showToast('対象の記録が見つかりませんでした', '⚠️');
+        return;
+      }
+      document.getElementById('editExpenseId').value = String(exp.id);
+      document.getElementById('editDate').value = exp.date || getTodayString();
+      document.getElementById('editAmount').value = exp.amount;
+      document.getElementById('editMemo').value = exp.memo || '';
+      selectEditCategory(exp.category || 'super');
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').classList.add('hidden');
+    }
+
+    function handleSaveEdit(e) {
+      e.preventDefault();
+      const targetId = String(document.getElementById('editExpenseId').value);
+      const idx = state.expenses.findIndex(item => String(item.id) === targetId);
+      if (idx === -1) {
+        showToast('編集対象の保存に失敗しました', '⚠️');
+        return;
+      }
+
+      const newDate = document.getElementById('editDate').value;
+      const newAmount = parseInt(document.getElementById('editAmount').value, 10);
+      const newMemo = document.getElementById('editMemo').value.trim();
+
+      if (!newDate || isNaN(newAmount) || newAmount === 0) {
+        showToast('日付と金額を正しく入力してください', '⚠️');
+        return;
+      }
+
+      state.expenses[idx] = {
+        ...state.expenses[idx],
+        id: targetId,
+        date: newDate,
+        amount: newAmount,
+        category: selectedEditCategory,
+        memo: newMemo
+      };
+      saveState();
+      playSaveSound();
+      closeEditModal();
+      initLedgerYearSelect();
+      updateAllViews();
+      showToast('変更を保存し、繰越額を再計算しました！', '✅');
+    }
+
+    function handleDeleteExpense() {
+      const targetId = String(document.getElementById('editExpenseId').value);
+      state.expenses = state.expenses.filter(item => String(item.id) !== targetId);
+      saveState();
+      closeEditModal();
+      initLedgerYearSelect();
+      updateAllViews();
+      showToast('記録を削除しました', '🗑️');
+    }
+
+    // =========================================================================
+    // 10. 季節＋通年＋肉魚なし献立すごろく（メイン200種・サブ100種）
+    // =========================================================================
+    function pickWeightedDish(dishList, excludeId) {
+      if (!Array.isArray(dishList) || dishList.length === 0) return null;
+      const wantElaborate = Math.random() < 0.10;
+      let pool = dishList.filter(d => d.isElaborate === wantElaborate && d.id !== excludeId);
+      if (pool.length === 0) {
+        pool = dishList.filter(d => d.id !== excludeId);
+      }
+      if (pool.length === 0) {
+        pool = dishList;
+      }
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function spawnSparkles(containerEl, isElaborate) {
+      if (!containerEl) return;
+      const icons = isElaborate ? ['✨', '🌟', '🎉', '🍳', '💛', '✨'] : ['✨', '🥬', '🍅', '⭐'];
+      const count = isElaborate ? 12 : 7;
+      for (let i = 0; i < count; i++) {
+        const sp = document.createElement('span');
+        sp.className = 'sparkle-particle';
+        sp.textContent = icons[i % icons.length];
+        const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.4);
+        const dist = 45 + Math.random() * 55;
+        sp.style.left = `${45 + (Math.random() * 10)}%`;
+        sp.style.top = `${40 + (Math.random() * 20)}%`;
+        sp.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+        sp.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+        containerEl.appendChild(sp);
+        setTimeout(() => sp.remove(), 900);
+      }
+    }
+
+    function setInitialMainDish() {
+      const list = MAIN_DISHES[menuSeason] || MAIN_DISHES.winter || [];
+      currentMainDish = pickWeightedDish(list, currentMainDish ? currentMainDish.id : null);
+      renderMenuCards(false, false);
+    }
+
+    function runDishRoulette({ type, onUpdate, onFinish }) {
+      const list = (type === 'main' ? MAIN_DISHES[menuSeason] : SUB_DISHES[menuSeason]) || [];
+      if (list.length === 0) return;
+      const currentDish = type === 'main' ? currentMainDish : currentSubDish;
+      const finalDish = pickWeightedDish(list, currentDish ? currentDish.id : null);
+
+      const delays = [
+        55, 60, 65, 70, 80, 90, 100, 115, 130,
+        150, 175, 200, 230, 265, 310, 350
+      ];
+      let step = 0;
+
+      function nextStep() {
+        if (step < delays.length) {
+          const randomCandidate = list[Math.floor(Math.random() * list.length)];
+          onUpdate(randomCandidate, true);
+          playTickSound(step);
+          const wait = delays[step];
+          step++;
+          setTimeout(nextStep, wait);
+        } else {
+          onUpdate(finalDish, false);
+          playWinSound(finalDish.isElaborate);
+          onFinish(finalDish);
+        }
+      }
+
+      nextStep();
+    }
+
+    function spinMainDish() {
+      if (isMainSpinning) return;
+      isMainSpinning = true;
+      const btn = document.getElementById('rollMainBtn');
+      const cardEl = document.getElementById('mainDishCard');
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+      cardEl.classList.remove('roulette-landed');
+      cardEl.classList.add('roulette-spinning');
+
+      runDishRoulette({
+        type: 'main',
+        onUpdate: (dish, spinning) => {
+          currentMainDish = dish;
+          renderMenuCards(spinning, isSubSpinning);
+        },
+        onFinish: (finalDish) => {
+          isMainSpinning = false;
+          btn.disabled = false;
+          btn.classList.remove('opacity-60');
+          cardEl.classList.remove('roulette-spinning');
+          cardEl.classList.add('roulette-landed');
+          spawnSparkles(cardEl, finalDish.isElaborate);
+          if (finalDish.isElaborate) {
+            showToast('✨ レア枠（約1割）！ちょっと凝った一品です', '🎉');
+          }
+        }
+      });
+    }
+
+    function spinSubDish() {
+      if (isSubSpinning) return;
+      isSubSpinning = true;
+      const cardEl = document.getElementById('subDishCard');
+      cardEl.classList.remove('roulette-landed');
+      cardEl.classList.add('roulette-spinning');
+
+      runDishRoulette({
+        type: 'sub',
+        onUpdate: (dish, spinning) => {
+          currentSubDish = dish;
+          renderMenuCards(isMainSpinning, spinning);
+        },
+        onFinish: (finalDish) => {
+          isSubSpinning = false;
+          cardEl.classList.remove('roulette-spinning');
+          cardEl.classList.add('roulette-landed');
+          spawnSparkles(cardEl, finalDish.isElaborate);
+          if (finalDish.isElaborate) {
+            showToast('✨ レア枠（約1割）！ちょっと凝った副菜です', '🎉');
+          }
+        }
+      });
+    }
+
+    function toggleSubDish() {
+      isSubVisible = !isSubVisible;
+      const container = document.getElementById('subDishContainer');
+      const btn = document.getElementById('toggleSubBtn');
+      if (isSubVisible) {
+        container.classList.remove('hidden');
+        btn.innerHTML = `<span>🙈</span><span>サブを隠す</span>`;
+        if (!currentSubDish || currentSubDish.season !== menuSeason) {
+          spinSubDish();
+        } else {
+          renderMenuCards();
+        }
+      } else {
+        container.classList.add('hidden');
+        btn.innerHTML = `<span>🥗</span><span>＋ サブ（副菜・汁物）も提案する</span>`;
+      }
+    }
+
+    function changeMenuSeason(season) {
+      menuSeason = season;
+      spinMainDish();
+      if (isSubVisible) {
+        spinSubDish();
+      }
+    }
+
+    function getDishCategoryTag(dish) {
+      if (dish.season === 'vegonly') {
+        return `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9]">🌱 肉・魚なしヘルシー</span>`;
+      }
+      if (dish.season === 'all') {
+        return `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF2DC] text-[#6B4F35] border border-[#E6CFA8]">🍽️ 通年定番メイン</span>`;
+      }
+      const sMeta = SEASON_LABELS[dish.season] || SEASON_LABELS.winter;
+      return `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full" style="background:${sMeta.bg}; color:${sMeta.color};">${sMeta.icon} ${sMeta.name}の旬メイン</span>`;
+    }
+
+    function renderMenuCards(mainSpinning = false, subSpinning = false) {
+      const seasonSel = document.getElementById('menuSeasonSelect');
+      if (seasonSel) seasonSel.value = menuSeason;
+
+      const mainCard = document.getElementById('mainDishCard');
+      if (mainCard && currentMainDish) {
+        const d = currentMainDish;
+        const catTag = getDishCategoryTag(d);
+        const diffBadge = mainSpinning
+          ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF3CD] text-[#9A6700]">🎲 すごろく抽選中...</span>`
+          : d.isElaborate
+            ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF3CD] text-[#9A6700] border border-[#FFE082]">✨ ちょっと凝った一品</span>`
+            : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5ECE0] text-[#6B5B4E]">⚡ 普段使い・時短</span>`;
+
+        mainCard.innerHTML = `
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${catTag}
+              ${diffBadge}
+            </div>
+          </div>
+          <h3 class="text-base font-extrabold text-[#3B2F27] leading-snug mb-1">${escapeHTML(d.name)}</h3>
+          <p class="text-xs text-[#79685C] line-clamp-1 mb-2.5">🧺 ${escapeHTML(d.ingredients)}</p>
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-[#2E7D32] flex items-center gap-1">🍱 弁当スライド可</span>
+            <button type="button" onclick="openRecipeModal('main')" ${mainSpinning ? 'disabled' : ''} class="btn-bounce text-xs font-extrabold px-3 py-1.5 rounded-full bg-[#FFF2DC] hover:bg-[#FFE4B8] text-[#6B4F35] border border-[#E6CFA8]">
+              📖 レシピを見る
+            </button>
+          </div>
+        `;
+      }
+
+      const subCard = document.getElementById('subDishCard');
+      if (subCard && isSubVisible && currentSubDish) {
+        const d = currentSubDish;
+        const diffBadge = subSpinning
+          ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF3CD] text-[#9A6700]">🎲 抽選中...</span>`
+          : d.isElaborate
+            ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF3CD] text-[#9A6700]">✨ ちょっと凝った副菜</span>`
+            : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#2E7D32]">⚡ ぱぱっと副菜・汁物</span>`;
+
+        subCard.innerHTML = `
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#C8E6C9] text-[#1B5E20]">🥗 サブおかず</span>
+              ${diffBadge}
+            </div>
+            <button type="button" onclick="spinSubDish()" ${subSpinning ? 'disabled' : ''} class="text-[11px] font-extrabold text-[#2E7D32] underline shrink-0">
+              🎲 別のサブにする
+            </button>
+          </div>
+          <h3 class="text-sm font-extrabold text-[#264E28] leading-snug mb-1">${escapeHTML(d.name)}</h3>
+          <p class="text-xs text-[#4B6B4D] line-clamp-1 mb-2">🧺 ${escapeHTML(d.ingredients)}</p>
+          <div class="flex justify-end">
+            <button type="button" onclick="openRecipeModal('sub')" ${subSpinning ? 'disabled' : ''} class="btn-bounce text-xs font-extrabold px-3 py-1 rounded-full bg-white border border-[#A5D6A7] text-[#2E7D32]">
+              📖 サブのレシピを見る
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    function openRecipeModal(type) {
+      const dish = type === 'main' ? currentMainDish : currentSubDish;
+      if (!dish) return;
+      const sMeta = SEASON_LABELS[dish.season] || SEASON_LABELS.all;
+
+      document.getElementById('recipeModalBadges').innerHTML = `
+        <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full" style="background:${sMeta.bg}; color:${sMeta.color};">${sMeta.icon} ${sMeta.name}</span>
+        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#F5ECE0] text-[#6B4F35]">${type === 'main' ? 'メイン主菜' : 'サブ副菜・汁物'}</span>
+        ${dish.isElaborate ? '<span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-[#FFF3CD] text-[#9A6700]">✨ 凝った一品</span>' : ''}
+      `;
+      document.getElementById('recipeModalTitle').textContent = dish.name;
+      document.getElementById('recipeModalIngredients').textContent = dish.ingredients;
+
+      document.getElementById('recipeModalSteps').innerHTML = dish.steps.map((step, i) => `
+        <li class="flex items-start gap-2.5 bg-white border border-[#EFE2CC] rounded-xl p-2.5">
+          <span class="w-5 h-5 shrink-0 rounded-full bg-[#F5B041] text-[#3B2F27] font-extrabold text-xs flex items-center justify-center mt-0.5">${i + 1}</span>
+          <span class="leading-relaxed">${escapeHTML(step)}</span>
+        </li>
+      `).join('');
+
+      document.getElementById('recipeModalBento').textContent = dish.bento;
+      document.getElementById('recipeModal').classList.remove('hidden');
+    }
+
+    function closeRecipeModal() {
+      document.getElementById('recipeModal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 11. 旬の野菜・食材図鑑描画
+    // =========================================================================
+    function setEncyclopediaSeason(season) {
+      encyclopediaSeason = season;
+      for (const s of ['spring', 'summer', 'autumn', 'winter']) {
+        const btn = document.getElementById(`enc-btn-${s}`);
+        if (s === season) {
+          btn.className = 'py-2 rounded-xl text-xs font-extrabold bg-white text-[#3B2F27] shadow-xs transition-all';
+        } else {
+          btn.className = 'py-2 rounded-xl text-xs font-bold text-[#79685C] transition-all';
+        }
+      }
+      renderEncyclopediaList();
+    }
+
+    function setEncyclopediaType(type) {
+      encyclopediaType = type;
+      for (const t of ['all', 'veg', 'fish', 'fruit']) {
+        const btn = document.getElementById(`enc-type-${t}`);
+        if (t === type) {
+          btn.className = 'shrink-0 px-3 py-1 rounded-full text-xs font-extrabold border bg-[#3B2F27] text-white border-[#3B2F27]';
+        } else {
+          btn.className = 'shrink-0 px-3 py-1 rounded-full text-xs font-bold border bg-white text-[#6B5B4E] border-[#E5D4BC]';
+        }
+      }
+      renderEncyclopediaList();
+    }
+
+    function renderEncyclopediaList() {
+      const allItems = SEASONAL_ENCYCLOPEDIA[encyclopediaSeason] || [];
+      const keyword = (document.getElementById('seasonalSearchInput')?.value || '').trim().toLowerCase();
+
+      const rankedItems = allItems
+        .map((item, idx) => ({ ...item, rank: idx + 1 }))
+        .filter(item => {
+          const matchType = encyclopediaType === 'all' || item.type === encyclopediaType;
+          const matchKey = !keyword ||
+            item.name.toLowerCase().includes(keyword) ||
+            item.pairing.toLowerCase().includes(keyword) ||
+            item.pick.toLowerCase().includes(keyword);
+          return matchType && matchKey;
+        });
+
+      document.getElementById('seasonalTotalBadge').textContent = `${rankedItems.length} / ${allItems.length}品`;
+
+      const grid = document.getElementById('seasonalIngredientsGrid');
+      if (rankedItems.length === 0) {
+        grid.innerHTML = `<div class="text-center py-8 text-xs text-[#9E8E80]">一致する旬の食材が見つかりませんでした</div>`;
+        return;
+      }
+
+      grid.innerHTML = rankedItems.map(item => {
+        const isTopMajor = item.rank <= 8;
+        const rankBadge = isTopMajor
+          ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF3CD] text-[#9A6700] border border-[#FFE082]">👑 超定番 #${item.rank}</span>`
+          : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5ECE0] text-[#79685C]">#${item.rank}</span>`;
+
+        return `
+          <div class="p-3.5 rounded-2xl bg-[#FFFDF9] border border-[#EADBC4] space-y-2">
+            <div class="flex items-start gap-3">
+              <div class="w-13 h-13 p-1 shrink-0 rounded-2xl bg-[#FFF6E5] border border-[#F2DFBE] flex items-center justify-center">
+                ${getIngredientSvg(item.icon)}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${rankBadge}
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E8F5E9] text-[#2E7D32]">旬：${item.peak}</span>
+                </div>
+                <h3 class="text-base font-extrabold text-[#3B2F27] mt-1 leading-snug">${item.name}</h3>
+                <p class="text-xs text-[#6B5B4E] mt-0.5"><b>🍳 おすすめ：</b>${item.pairing}</p>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 gap-1 bg-[#FFF9F0] rounded-xl p-2.5 text-xs">
+              <div><span class="font-extrabold text-[#D44A37]">👀 選び方：</span><span class="text-[#3B2F27]">${item.pick}</span></div>
+              <div><span class="font-extrabold text-[#2E7D32]">❄️ 保存法：</span><span class="text-[#3B2F27]">${item.storage}</span></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 12. 集計・設定タブ（お店別内訳バーグラフ・マルチイヤー繰越台帳・JSON保存/復元）
+    // =========================================================================
+    function renderSettingsCategoryBreakdown() {
+      document.getElementById('settingsCatTitle').textContent = `${viewYear}年${viewMonth}月のお店・区分別内訳`;
+      const monthItems = getMonthExpenses(viewYear, viewMonth);
+      const totalMonth = monthItems.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      const container = document.getElementById('settingsCategoryBreakdown');
+
+      if (totalMonth === 0) {
+        container.innerHTML = `<div class="text-center py-3 text-[#9E8E80]">この月の支出記録はまだありません（合計 ¥0）</div>`;
+        return;
+      }
+
+      const catTotals = STORE_CATEGORIES.map(c => {
+        const sum = monthItems.filter(e => e.category === c.id).reduce((s, e) => s + Number(e.amount || 0), 0);
+        const pct = totalMonth > 0 ? Math.max(0, Math.round((sum / totalMonth) * 100)) : 0;
+        return { ...c, sum, pct };
+      }).filter(c => c.sum !== 0).sort((a, b) => b.sum - a.sum);
+
+      container.innerHTML = `
+        <div class="flex justify-between font-extrabold text-[#3B2F27] pb-2 border-b border-[#EFE2CC]">
+          <span>この月の支出合計</span>
+          <span class="text-sm text-[#E85D4A]">¥${totalMonth.toLocaleString()}</span>
+        </div>
+        <div class="space-y-2 pt-1">
+          ${catTotals.map(c => `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span class="flex items-center gap-1 text-[#3B2F27]">
+                  <span>${c.icon}</span>
+                  <span>${c.label}</span>
+                  <span class="text-[10px] text-[#79685C]">(${c.pct}%)</span>
+                </span>
+                <span class="font-extrabold text-[#3B2F27]">¥${c.sum.toLocaleString()}</span>
+              </div>
+              <div class="w-full h-2 bg-[#F3E9D8] rounded-full overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300" style="width: ${Math.min(100, Math.max(4, c.pct))}%; background-color: ${c.color};"></div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function initLedgerYearSelect() {
+      const select = document.getElementById('ledgerYearSelect');
+      const years = new Set([viewYear, new Date().getFullYear(), new Date().getFullYear() - 1, new Date().getFullYear() + 1]);
+      for (const e of state.expenses) {
+        if (e.date && e.date.length >= 4) {
+          years.add(parseInt(e.date.slice(0, 4), 10));
+        }
+      }
+      if (state.monthlyBudgets) {
+        for (const k of Object.keys(state.monthlyBudgets)) {
+          if (k.length >= 4) {
+            const y = parseInt(k.slice(0, 4), 10);
+            if (!isNaN(y)) years.add(y);
+          }
+        }
+      }
+      const sortedYears = Array.from(years).sort((a, b) => b - a);
+      select.innerHTML = sortedYears.map(y => `<option value="${y}" ${y === viewYear ? 'selected' : ''}>${y}年</option>`).join('');
+    }
+
+    function renderYearlyLedger() {
+      const select = document.getElementById('ledgerYearSelect');
+      if (!select.value) initLedgerYearSelect();
+      const targetYear = parseInt(select.value || viewYear, 10);
+
+      let yearTotalSpent = 0;
+      let yearReceivedCount = 0;
+      let rowsHTML = '';
+
+      for (let m = 1; m <= 12; m++) {
+        const fin = calculateMonthFinancials(targetYear, m);
+        const key = getMonthKey(targetYear, m);
+        const rec = state.receivedStatus[key] && state.receivedStatus[key].received;
+        yearTotalSpent += fin.spent;
+        if (rec) yearReceivedCount++;
+
+        const isCurrentView = targetYear === viewYear && m === viewMonth;
+        rowsHTML += `
+          <tr onclick="jumpToYearMonth(${targetYear}, ${m})" class="cursor-pointer hover:bg-[#FFF6E9] ${isCurrentView ? 'bg-[#FFF3DC] font-extrabold' : ''}">
+            <td class="py-2.5 px-1 text-[#3B2F27]">${m}月 ${isCurrentView ? '◀' : ''}</td>
+            <td class="py-2.5 px-1 text-center">${rec ? '<span class="text-[#4CAF50] font-bold">✅済</span>' : '<span class="text-[#B5A598]">未</span>'}</td>
+            <td class="py-2.5 px-1 text-right font-bold ${fin.isCustomBudget ? 'text-[#9A6700]' : 'text-[#79685C]'}">¥${fin.baseBudget.toLocaleString()}${fin.isCustomBudget ? '*' : ''}</td>
+            <td class="py-2.5 px-1 text-right font-bold text-[#3B2F27]">¥${fin.spent.toLocaleString()}</td>
+            <td class="py-2.5 px-1 text-right font-extrabold ${fin.remaining < 0 ? 'text-[#E85D4A]' : 'text-[#4CAF50]'}">${formatSignedYen(fin.remaining)}</td>
+          </tr>
+        `;
+      }
+
+      document.getElementById('yearlyLedgerBody').innerHTML = rowsHTML;
+      document.getElementById('yearlySummaryBox').innerHTML = `
+        <div>
+          <div class="text-[10px] text-[#79685C]">${targetYear}年の食費合計</div>
+          <div class="text-sm font-extrabold text-[#3B2F27] mt-0.5">¥${yearTotalSpent.toLocaleString()}</div>
+        </div>
+        <div>
+          <div class="text-[10px] text-[#79685C]">半額受取チェック済</div>
+          <div class="text-sm font-extrabold text-[#4CAF50] mt-0.5">${yearReceivedCount} / 12 ヶ月</div>
+        </div>
+      `;
+
+      document.getElementById('settingBaseBudget').value = state.baseBudget;
+      updateSettingBudgetPreview();
+    }
+
+    function updateSettingBudgetPreview() {
+      const rawVal = parseInt(document.getElementById('settingBaseBudget').value, 10);
+      const val = isNaN(rawVal) || rawVal < 0 ? state.baseBudget : rawVal;
+      document.getElementById('perPersonPreview').textContent = `1人あたりの負担額：¥${Math.round(val / 2).toLocaleString()} / 月`;
+    }
+
+    function saveBaseBudget() {
+      const val = parseInt(document.getElementById('settingBaseBudget').value, 10);
+      if (isNaN(val) || val < 0) {
+        showToast('0円以上の金額を入力してください', '⚠️');
+        return;
+      }
+      state.baseBudget = val;
+      saveState();
+      playSaveSound();
+      updateAllViews();
+      showToast(`基本予算を ¥${val.toLocaleString()} に更新しました`, '💰');
+    }
+
+    // 予算編集モーダル操作
+    function openBudgetModal() {
+      const key = getMonthKey(viewYear, viewMonth);
+      const monthInfo = getBudgetForMonthKey(key);
+
+      document.getElementById('modalMonthBudgetTitle').textContent = `📅 ${viewYear}年${viewMonth}月だけの予算`;
+      document.getElementById('modalMonthBudgetInput').value = monthInfo.amount;
+      document.getElementById('modalBaseBudgetInput').value = state.baseBudget;
+
+      const customBadge = document.getElementById('modalMonthCustomBadge');
+      const resetBtn = document.getElementById('resetMonthBudgetBtn');
+      if (monthInfo.isCustom) {
+        customBadge.classList.remove('hidden');
+        resetBtn.classList.remove('hidden');
+      } else {
+        customBadge.classList.add('hidden');
+        resetBtn.classList.add('hidden');
+      }
+
+      updateModalBudgetPreviews();
+      document.getElementById('budgetModal').classList.remove('hidden');
+    }
+
+    function closeBudgetModal() {
+      document.getElementById('budgetModal').classList.add('hidden');
+    }
+
+    function updateModalBudgetPreviews() {
+      const mVal = parseInt(document.getElementById('modalMonthBudgetInput').value, 10);
+      const bVal = parseInt(document.getElementById('modalBaseBudgetInput').value, 10);
+      const safeM = isNaN(mVal) || mVal < 0 ? 0 : mVal;
+      const safeB = isNaN(bVal) || bVal < 0 ? 0 : bVal;
+      document.getElementById('modalMonthHalfPreview').textContent = `1人あたり：¥${Math.round(safeM / 2).toLocaleString()}（半額ボタンも連動）`;
+      document.getElementById('modalBaseHalfPreview').textContent = `1人あたり：¥${Math.round(safeB / 2).toLocaleString()} / 月`;
+    }
+
+    function saveCurrentMonthBudget() {
+      const val = parseInt(document.getElementById('modalMonthBudgetInput').value, 10);
+      if (isNaN(val) || val < 0) {
+        showToast('0円以上の金額を入力してください', '⚠️');
+        return;
+      }
+      const key = getMonthKey(viewYear, viewMonth);
+      if (!state.monthlyBudgets) state.monthlyBudgets = {};
+      state.monthlyBudgets[key] = val;
+      saveState();
+      playSaveSound();
+      closeBudgetModal();
+      initLedgerYearSelect();
+      updateAllViews();
+      showToast(`${viewYear}年${viewMonth}月の予算を ¥${val.toLocaleString()} に設定しました！`, '📅');
+    }
+
+    function resetCurrentMonthBudget() {
+      const key = getMonthKey(viewYear, viewMonth);
+      if (state.monthlyBudgets && Object.prototype.hasOwnProperty.call(state.monthlyBudgets, key)) {
+        delete state.monthlyBudgets[key];
+      }
+      saveState();
+      closeBudgetModal();
+      updateAllViews();
+      showToast(`${viewMonth}月を基本予算（¥${state.baseBudget.toLocaleString()}）に戻しました`, '↩️');
+    }
+
+    function saveBaseBudgetFromModal() {
+      const val = parseInt(document.getElementById('modalBaseBudgetInput').value, 10);
+      if (isNaN(val) || val < 0) {
+        showToast('0円以上の金額を入力してください', '⚠️');
+        return;
+      }
+      state.baseBudget = val;
+      saveState();
+      playSaveSound();
+      closeBudgetModal();
+      updateAllViews();
+      showToast(`全体の基本予算を ¥${val.toLocaleString()} に更新しました！`, '💰');
+    }
+
+    function exportDataToClipboard() {
+      const jsonStr = JSON.stringify(state);
+      const tempArea = document.createElement('textarea');
+      tempArea.value = jsonStr;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      try {
+        document.execCommand('copy');
+        showToast('JSONデータをコピーしました！LINE等に貼れます', '📋');
+      } catch (err) {
+        showToast('コピーに失敗しました', '⚠️');
+      }
+      document.body.removeChild(tempArea);
+    }
+
+    function downloadDataAsFile() {
+      try {
+        const jsonStr = JSON.stringify(state, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `shokutaku-note-${getTodayString()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('JSONファイルを保存しました！', '💾');
+      } catch (e) {
+        showToast('ファイル保存に失敗しました', '⚠️');
+      }
+    }
+
+    function toggleImportArea() {
+      document.getElementById('importDataArea').classList.toggle('hidden');
+    }
+
+    function importDataFromText() {
+      const raw = document.getElementById('importJsonText').value.trim();
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed !== 'object' || !Array.isArray(parsed.expenses)) {
+          throw new Error('Invalid format');
+        }
+        state.baseBudget = parsed.baseBudget !== undefined ? Number(parsed.baseBudget) : 30000;
+        state.monthlyBudgets = parsed.monthlyBudgets && typeof parsed.monthlyBudgets === 'object' ? parsed.monthlyBudgets : {};
+        state.expenses = parsed.expenses.map((exp, i) => ({
+          ...exp,
+          id: String(exp.id || `exp_restored_${i}_${Date.now()}`),
+          amount: Number(exp.amount || 0),
+          category: exp.category || 'super',
+          memo: exp.memo || ''
+        }));
+        state.receivedStatus = parsed.receivedStatus || {};
+        saveState();
+        playSaveSound();
+        initLedgerYearSelect();
+        updateAllViews();
+        document.getElementById('importJsonText').value = '';
+        document.getElementById('importDataArea').classList.add('hidden');
+        showToast('データを復元しました！', '🎉');
+      } catch (e) {
+        showToast('JSONデータ形式が正しくありません', '⚠️');
+      }
+    }
+
+    // =========================================================================
+    // 13. ナビゲーション＆年月操作
+    // =========================================================================
+    function changeMonth(delta) {
+      viewMonth += delta;
+      if (viewMonth > 12) {
+        viewMonth = 1;
+        viewYear++;
+      } else if (viewMonth < 1) {
+        viewMonth = 12;
+        viewYear--;
+      }
+      menuSeason = getSeasonFromMonth(viewMonth);
+      setInitialMainDish();
+      if (isSubVisible) {
+        const list = SUB_DISHES[menuSeason] || SUB_DISHES.winter;
+        currentSubDish = pickWeightedDish(list, null);
+        renderMenuCards();
+      }
+
+      initLedgerYearSelect();
+      updateAllViews();
+    }
+
+    function jumpToCurrentMonth() {
+      const now = new Date();
+      viewYear = now.getFullYear();
+      viewMonth = now.getMonth() + 1;
+      menuSeason = getSeasonFromMonth(viewMonth);
+      setInitialMainDish();
+      initLedgerYearSelect();
+      updateAllViews();
+      showToast('今月に戻りました', '📅');
+    }
+
+    function jumpToYearMonth(y, m) {
+      viewYear = y;
+      viewMonth = m;
+      updateAllViews();
+      switchTab('home');
+      showToast(`${y}年${m}月を表示中`, '📅');
+    }
+
+    function switchTab(tabName) {
+      const tabs = ['home', 'seasonal', 'settings'];
+      for (const t of tabs) {
+        const sec = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          sec.classList.remove('hidden');
+          nav.className = 'flex flex-col items-center justify-center gap-0.5 text-[#E85D4A] font-extrabold';
+        } else {
+          sec.classList.add('hidden');
+          nav.className = 'flex flex-col items-center justify-center gap-0.5 text-[#8D7D70] font-bold';
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function escapeHTML(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // =========================================================================
+    // 14. 初期化
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+
+      // 日付欄に今日を自動入力
+      document.getElementById('inputDate').value = getTodayString();
+
+      // カテゴリボタン＆フィルタ初期化
+      renderCategoryButtons('categorySelector', selectedAddCategory, 'selectAddCategory');
+      renderRecordFilterPills();
+
+      // アプリ起動直後から「今日のおすすめメイン」を1品即時表示
+      setInitialMainDish();
+
+      // 旬の食材図鑑初期化（メジャー順）
+      setEncyclopediaType('all');
+      setEncyclopediaSeason(encyclopediaSeason);
+
+      // 年セレクト初期化＆全画面更新
+      initLedgerYearSelect();
+      updateAllViews();
+    });
+  </script>
+</body>
+</html>
